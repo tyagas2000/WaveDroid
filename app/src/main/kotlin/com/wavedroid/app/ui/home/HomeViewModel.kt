@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.wavedroid.app.data.local.UserPreferences
 import com.wavedroid.app.data.local.UserPreferencesRepository
 import com.wavedroid.app.data.repository.LibraryRepository
+import com.wavedroid.app.domain.model.AppLanguage
 import com.wavedroid.app.domain.model.AudioFormat
 import com.wavedroid.app.domain.model.Playlist
 import com.wavedroid.app.domain.model.RemoteSearchResult
@@ -17,6 +18,7 @@ import com.wavedroid.app.downloader.DownloadQueueManager
 import com.wavedroid.app.downloader.NewPipeYouTubeEngine
 import com.wavedroid.app.downloader.YtDlpParser
 import com.wavedroid.app.player.PlayerManager
+import com.wavedroid.app.ui.i18n.AppLocalization
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -25,7 +27,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -103,6 +107,9 @@ class HomeViewModel @Inject constructor(
     private val categoryCache = mutableMapOf<DiscoveryCategory, Pair<String, List<RemoteSearchResult>>>()
     private var initialLoaded = false
     private var refreshSeed = 0
+    @Volatile private var currentLanguage: AppLanguage = AppLanguage.SYSTEM
+
+    private fun isEnglish(): Boolean = AppLocalization.resolveIsEnglish(currentLanguage)
 
     private val librarySnapshotFlow = combine(
         libraryRepository.observeAllTracks(),
@@ -158,6 +165,7 @@ class HomeViewModel @Inject constructor(
             exploreNewTracks = rec.exploreNewTracks,
             artistMixTitle = rec.artistMixTitle,
             artistMixTracks = rec.artistMixTracks,
+            vibeCards = RecommendationEngine.exploreVibeCards(isEnglish()),
             previewLoadingId = player.previewLoadingId,
             previewActiveId = if (player.isPreviewMode) player.previewRemoteTrack?.id else null,
             isPreviewPlaying = player.isPreviewMode && player.isPlaying
@@ -168,13 +176,27 @@ class HomeViewModel @Inject constructor(
         refreshGreeting()
         initialLoaded = true
         refreshAll(fromPullToRefresh = false)
+        viewModelScope.launch {
+            preferencesRepository.preferencesFlow
+                .map { it.appLanguage }
+                .distinctUntilChanged()
+                .collect { lang ->
+                    val changed = lang != currentLanguage
+                    currentLanguage = lang
+                    if (changed) {
+                        categoryCache.clear()
+                        refreshGreeting()
+                        refreshAll(fromPullToRefresh = false)
+                    }
+                }
+        }
     }
 
     private suspend fun searchRemote(query: String, limit: Int): Result<List<RemoteSearchResult>> =
         newPipeEngine.search(query, limit)
 
     fun refreshGreeting() {
-        val info = RecommendationEngine.greetingForHour(currentPhoneHour())
+        val info = RecommendationEngine.greetingForHour(currentPhoneHour(), isEnglish = isEnglish())
         recommendationState.update {
             it.copy(greetingTitle = info.title, greetingSubtitle = info.subtitle)
         }
@@ -200,23 +222,28 @@ class HomeViewModel @Inject constructor(
             val downloadedIds = localTracks.mapNotNull { it.sourceId }.toMutableSet()
             val hour = currentPhoneHour()
 
+            val eng = isEnglish()
             val (primaryTitle, primaryQuery) = RecommendationEngine.buildDiscoveryQuery(
                 category = currentCategory,
                 tracks = localTracks,
-                refreshSeed = refreshSeed
+                refreshSeed = refreshSeed,
+                isEnglish = eng
             )
-            val timeShelf = RecommendationEngine.buildTimeOfDayShelf(hour, refreshSeed)
+            val timeShelf = RecommendationEngine.buildTimeOfDayShelf(hour, refreshSeed, isEnglish = eng)
             val exploreShelf = RecommendationEngine.buildExploreNewSoundsShelf(
                 selectedCategory = currentCategory,
                 tracks = localTracks,
-                refreshSeed = refreshSeed
+                refreshSeed = refreshSeed,
+                isEnglish = eng
             )
-            val artistMix = RecommendationEngine.buildArtistMixQuery(localTracks, refreshSeed)
-                ?: ("Dünyadan & Türkiye'den Seçkiler" to listOf(
-                    "world indie pop hits official audio",
-                    "türkçe rock ve pop popüler şarkılar",
-                    "modern electronic acoustic chill mix"
-                )[refreshSeed % 3])
+            val artistMix = RecommendationEngine.buildArtistMixQuery(localTracks, refreshSeed, isEnglish = eng)
+                ?: (
+                    (if (eng) "Global & Regional Picks" else "Dünyadan & Türkiye'den Seçkiler") to listOf(
+                        "world indie pop hits official audio",
+                        "türkçe rock ve pop popüler şarkılar",
+                        "modern electronic acoustic chill mix"
+                    )[refreshSeed % 3]
+                    )
 
             recommendationState.update {
                 it.copy(
@@ -350,7 +377,8 @@ class HomeViewModel @Inject constructor(
             val (title, query) = RecommendationEngine.buildDiscoveryQuery(
                 category = category,
                 tracks = localTracks,
-                refreshSeed = refreshSeed
+                refreshSeed = refreshSeed,
+                isEnglish = isEnglish()
             )
 
             recommendationState.update {
@@ -418,7 +446,12 @@ class HomeViewModel @Inject constructor(
                 ?: options.first()
 
             downloadQueueManager.enqueueTrack(item, chosen)
-            onQueued("\"${item.title}\" kuyruğa eklendi (${chosen.label})")
+            val msg = if (isEnglish()) {
+                "Queued \"${item.title}\" (${chosen.label})"
+            } else {
+                "\"${item.title}\" kuyruğa eklendi (${chosen.label})"
+            }
+            onQueued(msg)
         }
     }
 
@@ -428,15 +461,18 @@ class HomeViewModel @Inject constructor(
             val isFav = libraryRepository.toggleFavoriteTrack(track)
             playerManager.syncFavoriteState(track.id, isFav)
             onResult(
-                if (isFav) "\"${item.title}\" beğenilenlere eklendi"
-                else "\"${item.title}\" beğenilenlerden çıkarıldı"
+                if (isEnglish()) {
+                    if (isFav) "Added \"${item.title}\" to favorites" else "Removed \"${item.title}\" from favorites"
+                } else {
+                    if (isFav) "\"${item.title}\" beğenilenlere eklendi" else "\"${item.title}\" beğenilenlerden çıkarıldı"
+                }
             )
         }
     }
 
     fun playNextOnline(item: RemoteSearchResult, onResult: (String) -> Unit) {
         playerManager.addOnlineTrackNext(item)
-        onResult("\"${item.title}\" sıradaki olarak eklendi")
+        onResult(if (isEnglish()) "\"${item.title}\" will play next" else "\"${item.title}\" sıradaki olarak eklendi")
     }
 
     fun addToQueueOnline(item: RemoteSearchResult, onResult: (String) -> Unit) {

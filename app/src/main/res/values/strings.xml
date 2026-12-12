@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">WaveDroid</string>
+    <string name="widget_tap_to_play">Tap to play</string>
 </resources>

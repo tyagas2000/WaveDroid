@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.model.EqualizerState
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -41,6 +42,7 @@ fun EqualizerSheet(
     onToggleLoudness: (Boolean) -> Unit = {},
     onLoudnessGain: (Int) -> Unit = {}
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -61,11 +63,11 @@ fun EqualizerSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Ekolayzer & Ses Efektleri",
+                        text = strings.equalizerSheetTitle,
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = if (state.isSupported) "Ses frekanslarını ve efektleri özelleştirin" else "Önce bir parça oynatın veya cihaz desteklemiyor",
+                        text = if (state.isSupported) strings.equalizerSupportedDesc else strings.equalizerUnsupportedDesc,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -135,7 +137,7 @@ fun EqualizerSheet(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Ses Efektleri",
+                    text = strings.audioEffectsTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -143,10 +145,11 @@ fun EqualizerSheet(
 
                 if (state.bassBoostSupported) {
                     EffectSliderRow(
-                        title = "Bas Güçlendirme (Bass Boost)",
+                        title = strings.bassBoostTitle,
                         enabled = state.bassBoostEnabled,
                         value = state.bassBoostStrength,
-                        valueText = "%${state.bassBoostStrength / 10}",
+                        valueText = "${state.bassBoostStrength / 10}%",
+                        offText = strings.off,
                         onToggle = onToggleBassBoost,
                         onValueChange = onBassBoostStrength
                     )
@@ -154,10 +157,11 @@ fun EqualizerSheet(
 
                 if (state.virtualizerSupported) {
                     EffectSliderRow(
-                        title = "Surround / Sanallaştırıcı",
+                        title = strings.virtualizerTitle,
                         enabled = state.virtualizerEnabled,
                         value = state.virtualizerStrength,
-                        valueText = "%${state.virtualizerStrength / 10}",
+                        valueText = "${state.virtualizerStrength / 10}%",
+                        offText = strings.off,
                         onToggle = onToggleVirtualizer,
                         onValueChange = onVirtualizerStrength
                     )
@@ -165,10 +169,11 @@ fun EqualizerSheet(
 
                 if (state.loudnessSupported) {
                     EffectSliderRow(
-                        title = "Ses Dengeleme (Normalizasyon)",
+                        title = strings.loudnessTitle,
                         enabled = state.loudnessEnabled,
                         value = state.loudnessGainMb,
                         valueText = "+${state.loudnessGainMb / 100} dB",
+                        offText = strings.off,
                         onToggle = onToggleLoudness,
                         onValueChange = onLoudnessGain
                     )
@@ -184,6 +189,7 @@ private fun EffectSliderRow(
     enabled: Boolean,
     value: Int,
     valueText: String,
+    offText: String,
     onToggle: (Boolean) -> Unit,
     onValueChange: (Int) -> Unit
 ) {
@@ -196,7 +202,7 @@ private fun EffectSliderRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = if (enabled) valueText else "Kapalı",
+                    text = if (enabled) valueText else offText,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )

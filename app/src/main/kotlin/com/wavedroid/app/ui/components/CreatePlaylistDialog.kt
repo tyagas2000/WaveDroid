@@ -15,35 +15,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 @Composable
 fun CreatePlaylistDialog(
-    title: String = "Yeni Çalma Listesi",
+    title: String? = null,
     initialName: String = "",
     initialDescription: String = "",
-    confirmLabel: String = "Oluştur",
+    confirmLabel: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, description: String) -> Unit
 ) {
+    val strings = LocalStrings.current
+    val resolvedTitle = title ?: strings.newPlaylistTitle
+    val resolvedConfirm = confirmLabel ?: strings.create
     var name by remember(initialName) { mutableStateOf(initialName) }
     var description by remember(initialDescription) { mutableStateOf(initialDescription) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(resolvedTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Liste adı") },
+                    label = { Text(strings.playlistNameField) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Açıklama (isteğe bağlı)") },
+                    label = { Text(strings.playlistDescOptionalField) },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -54,12 +58,12 @@ fun CreatePlaylistDialog(
                 onClick = { onConfirm(name.trim(), description.trim()) },
                 enabled = name.isNotBlank()
             ) {
-                Text(confirmLabel)
+                Text(resolvedConfirm)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("İptal")
+                Text(strings.cancel)
             }
         }
     )
@@ -73,33 +77,34 @@ fun EditTrackMetadataDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, artist: String, album: String) -> Unit
 ) {
+    val strings = LocalStrings.current
     var title by remember(initialTitle) { mutableStateOf(initialTitle) }
     var artist by remember(initialArtist) { mutableStateOf(initialArtist) }
     var album by remember(initialAlbum) { mutableStateOf(initialAlbum) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Şarkı Bilgilerini Düzenle") },
+        title = { Text(strings.editTrackMetadataTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Şarkı adı") },
+                    label = { Text(strings.trackTitleField) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text("Sanatçı") },
+                    label = { Text(strings.artistField) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
-                    label = { Text("Albüm") },
+                    label = { Text(strings.albumField) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -110,12 +115,12 @@ fun EditTrackMetadataDialog(
                 onClick = { onConfirm(title, artist, album) },
                 enabled = title.isNotBlank() && artist.isNotBlank()
             ) {
-                Text("Kaydet")
+                Text(strings.save)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("İptal")
+                Text(strings.cancel)
             }
         }
     )

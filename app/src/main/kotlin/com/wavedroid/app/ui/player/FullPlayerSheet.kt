@@ -1,6 +1,7 @@
 package com.wavedroid.app.ui.player
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -71,7 +72,8 @@ import com.wavedroid.app.domain.model.RemoteSearchResult
 import com.wavedroid.app.domain.model.RepeatMode
 import com.wavedroid.app.ui.components.AddToPlaylistSheet
 import com.wavedroid.app.ui.components.ArtworkImage
-import com.wavedroid.app.ui.theme.rememberDominantAlbumColor
+import com.wavedroid.app.ui.i18n.LocalStrings
+import com.wavedroid.app.ui.theme.rememberDominantAlbumColors
 import com.wavedroid.app.util.FormatUtils
 import kotlin.math.roundToInt
 
@@ -80,6 +82,7 @@ fun FullPlayerSheet(
     state: PlayerUiState,
     equalizerState: EqualizerState,
     playlists: List<Playlist>,
+    adaptivePlayerColors: Boolean = true,
     isFetchingLyrics: Boolean = false,
     onClose: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -112,9 +115,26 @@ fun FullPlayerSheet(
     onFetchLyrics: (com.wavedroid.app.domain.model.Track) -> Unit = {},
     onDownloadPreview: (RemoteSearchResult) -> Unit
 ) {
+    val strings = LocalStrings.current
     val track = state.currentTrack ?: return
-    val rawAlbumColor = rememberDominantAlbumColor(track.thumbnailUri)
-    val animatedColor by animateColorAsState(targetValue = rawAlbumColor, label = "player_bg")
+    val fallbackTop = MaterialTheme.colorScheme.primaryContainer
+    val fallbackMid = MaterialTheme.colorScheme.surface
+    val albumColors = rememberDominantAlbumColors(
+        artworkUri = track.thumbnailUri,
+        enabled = adaptivePlayerColors,
+        fallbackTop = fallbackTop,
+        fallbackMid = fallbackMid
+    )
+    val animatedTopColor by animateColorAsState(
+        targetValue = albumColors.topColor,
+        animationSpec = tween(durationMillis = 650),
+        label = "player_bg_top"
+    )
+    val animatedMidColor by animateColorAsState(
+        targetValue = albumColors.midColor,
+        animationSpec = tween(durationMillis = 650),
+        label = "player_bg_mid"
+    )
 
     var showQueue by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
@@ -139,9 +159,9 @@ fun FullPlayerSheet(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            animatedColor.copy(alpha = 0.95f),
-                            Color(0xFF101016),
-                            Color(0xFF08080B)
+                            animatedTopColor.copy(alpha = 0.95f),
+                            animatedMidColor.copy(alpha = 0.85f),
+                            Color(0xFF0A090D)
                         )
                     )
                 )
@@ -159,7 +179,7 @@ fun FullPlayerSheet(
                 IconButton(onClick = onClose) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Küçült",
+                        contentDescription = strings.minimizePlayer,
                         tint = Color.White,
                         modifier = Modifier.size(30.dp)
                     )
@@ -167,7 +187,7 @@ fun FullPlayerSheet(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (state.isPreviewMode) "ONLİNE DİNLEME" else "BURADAN ÇALINIYOR",
+                        text = if (state.isPreviewMode) strings.onlineBadge else strings.playingNow.uppercase(),
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.72f)
                     )
@@ -183,7 +203,7 @@ fun FullPlayerSheet(
                 IconButton(onClick = { showQueue = true }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Sıradakiler",
+                        contentDescription = strings.queueLabel,
                         tint = Color.White
                     )
                 }
@@ -254,7 +274,7 @@ fun FullPlayerSheet(
                     IconButton(onClick = { onDownloadPreview(state.previewRemoteTrack) }) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
-                            contentDescription = "Çevrimdışı indir",
+                            contentDescription = strings.downloadOfflineOption,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(22.dp)
                         )
@@ -263,14 +283,14 @@ fun FullPlayerSheet(
                 IconButton(onClick = { showAddToPlaylist = true }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = "Çalma listesine ekle",
+                        contentDescription = strings.addToPlaylistOption,
                         tint = Color.White
                     )
                 }
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Beğen",
+                        contentDescription = strings.favoriteAction,
                         tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else Color.White,
                         modifier = Modifier.size(26.dp)
                     )
@@ -325,7 +345,7 @@ fun FullPlayerSheet(
                 IconButton(onClick = onToggleShuffle) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
-                        contentDescription = "Karıştır",
+                        contentDescription = strings.shuffle,
                         tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.78f),
                         modifier = Modifier.size(24.dp)
                     )
@@ -334,7 +354,7 @@ fun FullPlayerSheet(
                 IconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Önceki",
+                        contentDescription = strings.previous,
                         tint = Color.White,
                         modifier = Modifier.size(38.dp)
                     )
@@ -356,7 +376,7 @@ fun FullPlayerSheet(
                         } else {
                             Icon(
                                 imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (state.isPlaying) "Duraklat" else "Oynat",
+                                contentDescription = if (state.isPlaying) strings.pause else strings.play,
                                 tint = Color.Black,
                                 modifier = Modifier.size(38.dp)
                             )
@@ -367,7 +387,7 @@ fun FullPlayerSheet(
                 IconButton(onClick = onSkipNext, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Sonraki",
+                        contentDescription = strings.next,
                         tint = Color.White,
                         modifier = Modifier.size(38.dp)
                     )
@@ -385,7 +405,7 @@ fun FullPlayerSheet(
                     }
                     Icon(
                         imageVector = repeatIcon,
-                        contentDescription = "Tekrarla",
+                        contentDescription = null,
                         tint = repeatTint,
                         modifier = Modifier.size(24.dp)
                     )
@@ -406,21 +426,21 @@ fun FullPlayerSheet(
             ) {
                 PlayerToolButton(
                     icon = Icons.Rounded.Lyrics,
-                    label = "Sözler",
+                    label = strings.lyricsLabel,
                     tint = if (!track.lyrics.isNullOrBlank()) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.85f),
                     enabled = true,
                     onClick = { showLyrics = true }
                 )
                 PlayerToolButton(
                     icon = Icons.Rounded.Equalizer,
-                    label = "Ekolayzer",
+                    label = strings.equalizerLabel,
                     tint = if (equalizerState.enabled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.85f),
                     enabled = true,
                     onClick = { showEqualizer = true }
                 )
                 PlayerToolButton(
                     icon = Icons.Rounded.Timer,
-                    label = "Zamanla",
+                    label = strings.sleepLabel,
                     tint = if (state.sleepTimerRemainingMs != null || state.sleepTimerEndOfTrack || state.playbackSpeed != 1.0f) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -431,7 +451,7 @@ fun FullPlayerSheet(
                 )
                 PlayerToolButton(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    label = "Sıra",
+                    label = strings.queueLabel,
                     tint = Color.White.copy(alpha = 0.85f),
                     enabled = true,
                     onClick = { showQueue = true }

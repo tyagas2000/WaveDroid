@@ -41,6 +41,7 @@ import com.wavedroid.app.domain.model.AudioFormatOption
 import com.wavedroid.app.domain.model.Playlist
 import com.wavedroid.app.domain.model.RemoteSearchResult
 import com.wavedroid.app.ui.components.ArtworkImage
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -53,6 +54,7 @@ fun FormatSelectionSheet(
     onDismiss: () -> Unit,
     onSelectOption: (option: AudioFormatOption, targetPlaylistId: String?) -> Unit
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
 
@@ -94,7 +96,7 @@ fun FormatSelectionSheet(
 
             if (isLoadingFormats) {
                 Text(
-                    text = "Dosya boyutları hesaplanıyor...",
+                    text = strings.calculatingSizes,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -105,7 +107,7 @@ fun FormatSelectionSheet(
 
             if (playlists.isNotEmpty()) {
                 Text(
-                    text = "İndirince Çalma Listesine Ekle (İsteğe Bağlı)",
+                    text = strings.addToPlaylistOptional,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -117,7 +119,7 @@ fun FormatSelectionSheet(
                     FilterChip(
                         selected = selectedPlaylistId == null,
                         onClick = { selectedPlaylistId = null },
-                        label = { Text("Sadece Kütüphane") }
+                        label = { Text(strings.libraryOnlyChip) }
                     )
                     playlists.take(6).forEach { playlist ->
                         FilterChip(
@@ -133,7 +135,7 @@ fun FormatSelectionSheet(
             }
 
             Text(
-                text = "Format ve Kalite Seçin",
+                text = strings.chooseFormatTitle,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.height(8.dp))

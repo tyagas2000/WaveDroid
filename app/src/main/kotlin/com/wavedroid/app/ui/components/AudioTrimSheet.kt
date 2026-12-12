@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.model.Track
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +46,7 @@ fun AudioTrimSheet(
     onSaveClip: (startMs: Long, endMs: Long) -> Unit,
     onSetRingtone: (startMs: Long, endMs: Long) -> Unit
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val totalMs = track.durationMs.coerceAtLeast(10_000L)
     var range by remember(track.id) {
@@ -67,7 +69,7 @@ fun AudioTrimSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Ses Kırp & Zil Sesi Yap",
+                text = strings.trimSheetTitle,
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
@@ -83,16 +85,16 @@ fun AudioTrimSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Başlangıç: ${FormatUtils.formatDurationMs(startMs)}",
+                    text = strings.trimStartFn(FormatUtils.formatDurationMs(startMs)),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Text(
-                    text = "Seçili: ${FormatUtils.formatDurationMs(selectedDurationMs)}",
+                    text = strings.trimSelectedFn(FormatUtils.formatDurationMs(selectedDurationMs)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Bitiş: ${FormatUtils.formatDurationMs(endMs)}",
+                    text = strings.trimEndFn(FormatUtils.formatDurationMs(endMs)),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
             }
@@ -116,7 +118,7 @@ fun AudioTrimSheet(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Ses işleniyor...", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings.processingAudio, style = MaterialTheme.typography.bodyMedium)
                 }
             }
 
@@ -132,7 +134,7 @@ fun AudioTrimSheet(
                 ) {
                     Icon(Icons.Rounded.ContentCut, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Klip Kaydet")
+                    Text(strings.saveClip)
                 }
 
                 Button(
@@ -143,7 +145,7 @@ fun AudioTrimSheet(
                 ) {
                     Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Zil Sesi Yap")
+                    Text(strings.setRingtone)
                 }
             }
 

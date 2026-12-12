@@ -19,6 +19,9 @@ import com.wavedroid.app.downloader.SearchFilterEngine
 import com.wavedroid.app.downloader.SearchSortOrder
 import com.wavedroid.app.downloader.YtDlpParser
 import com.wavedroid.app.player.PlayerManager
+import com.wavedroid.app.recognizer.RecognitionUiState
+import com.wavedroid.app.recognizer.SongRecognitionManager
+import com.wavedroid.app.ui.i18n.AppLocalization
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,11 +54,14 @@ class SearchViewModel @Inject constructor(
     private val downloadQueueManager: DownloadQueueManager,
     private val libraryRepository: LibraryRepository,
     private val playerManager: PlayerManager,
+    private val recognitionManager: SongRecognitionManager,
     preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+    val recognitionState: StateFlow<RecognitionUiState> = recognitionManager.uiState
 
     val recentSearches: StateFlow<List<String>> = libraryRepository.observeSearchHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -389,4 +395,18 @@ class SearchViewModel @Inject constructor(
     fun consumeFeedback() {
         _uiState.update { it.copy(statusFeedback = null) }
     }
+
+    fun startRecognition() {
+        playerManager.pausePlayback()
+        val langCode = if (AppLocalization.resolveIsEnglish(userPrefs.value.appLanguage)) "en" else "tr"
+        recognitionManager.startListening(langCode)
+    }
+
+    fun stopRecognition() = recognitionManager.stopListening()
+
+    fun resetRecognition() = recognitionManager.reset()
+
+    fun removeRecognitionHistory(id: String) = recognitionManager.removeHistoryItem(id)
+
+    fun clearRecognitionHistory() = recognitionManager.clearHistory()
 }

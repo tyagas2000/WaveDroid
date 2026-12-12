@@ -28,13 +28,27 @@ enum class LibraryFilter(val label: String) {
     PLAYLISTS("Çalma Listeleri"),
     FAVORITES("Beğenilenler"),
     SONGS("Şarkılar"),
-    ARTISTS("Sanatçılar")
+    ARTISTS("Sanatçılar");
+
+    fun localizedLabel(isEnglish: Boolean): String = if (!isEnglish) label else when (this) {
+        ALL -> "All"
+        PLAYLISTS -> "Playlists"
+        FAVORITES -> "Favorites"
+        SONGS -> "Songs"
+        ARTISTS -> "Artists"
+    }
 }
 
 enum class LibrarySort(val label: String) {
     RECENT("Yeni Eklenen"),
     TITLE_ASC("A-Z"),
-    MOST_PLAYED("En Çok Dinlenen")
+    MOST_PLAYED("En Çok Dinlenen");
+
+    fun localizedLabel(isEnglish: Boolean): String = if (!isEnglish) label else when (this) {
+        RECENT -> "Recently Added"
+        TITLE_ASC -> "A-Z"
+        MOST_PLAYED -> "Most Played"
+    }
 }
 
 data class LibraryUiState(

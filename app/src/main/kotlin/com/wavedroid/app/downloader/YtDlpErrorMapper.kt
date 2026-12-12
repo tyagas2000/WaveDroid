@@ -21,24 +21,40 @@ object YtDlpErrorMapper {
         return lower.contains("confirm your age") || lower.contains("age-restricted")
     }
 
-    fun toUserFriendlyMessage(rawError: String?, isYouTubeSignedIn: Boolean): String {
+    fun toUserFriendlyMessage(
+        rawError: String?,
+        isYouTubeSignedIn: Boolean,
+        isEnglish: Boolean = false
+    ): String {
         if (isAgeRestrictedError(rawError)) {
-            return "Bu parça yaş kısıtlamalı. Ayarlar → YouTube Hesabı bölümünden giriş yapmalısın."
+            return if (isEnglish) {
+                "This track is age-restricted. Please sign in under Settings → YouTube Account."
+            } else {
+                "Bu parça yaş kısıtlamalı. Ayarlar → YouTube Hesabı bölümünden giriş yapmalısın."
+            }
         }
         if (isBotCheckOrAuthError(rawError)) {
             return if (isYouTubeSignedIn) {
-                "YouTube oturumunun süresi dolmuş olabilir. Ayarlar → YouTube Hesabı bölümünden tekrar giriş yap."
+                if (isEnglish) {
+                    "Your YouTube session may have expired. Please sign in again under Settings → YouTube Account."
+                } else {
+                    "YouTube oturumunun süresi dolmuş olabilir. Ayarlar → YouTube Hesabı bölümünden tekrar giriş yap."
+                }
             } else {
-                "YouTube bu parça için oturum doğrulaması istiyor. Ayarlar → YouTube Hesabı bölümünden giriş yapabilirsin."
+                if (isEnglish) {
+                    "YouTube requires sign-in verification for this track. Open Settings → YouTube Account to sign in."
+                } else {
+                    "YouTube bu parça için oturum doğrulaması istiyor. Ayarlar → YouTube Hesabı bölümünden giriş yapabilirsin."
+                }
             }
         }
 
         val lower = rawError.orEmpty().lowercase()
         if (lower.contains("private video")) {
-            return "Bu video gizli olduğu için oynatılamıyor."
+            return if (isEnglish) "This video is private and cannot be played." else "Bu video gizli olduğu için oynatılamıyor."
         }
         if (lower.contains("video unavailable") || lower.contains("this video is not available")) {
-            return "Bu video şu anda kullanılamıyor."
+            return if (isEnglish) "This video is currently unavailable." else "Bu video şu anda kullanılamıyor."
         }
 
         val cleaned = rawError.orEmpty()
@@ -51,6 +67,8 @@ object YtDlpErrorMapper {
             .trim()
             .trimEnd('.', ' ')
 
-        return if (cleaned.isNotBlank()) cleaned else "Online akış başlatılamadı."
+        return if (cleaned.isNotBlank()) cleaned else {
+            if (isEnglish) "Could not start online stream." else "Online akış başlatılamadı."
+        }
     }
 }

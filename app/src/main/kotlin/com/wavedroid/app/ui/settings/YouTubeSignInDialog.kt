@@ -35,6 +35,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wavedroid.app.downloader.YouTubeCookieStore
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 private const val YOUTUBE_LOGIN_URL =
     "https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=https%3A%2F%2Fm.youtube.com%2F"
@@ -46,6 +47,7 @@ fun YouTubeSignInDialog(
     onDismiss: () -> Unit,
     onCookiesCaptured: (wwwCookies: String?, mobileCookies: String?) -> Unit
 ) {
+    val strings = LocalStrings.current
     var isLoading by remember { mutableStateOf(true) }
     var hintMessage by remember { mutableStateOf<String?>(null) }
     var captured by remember { mutableStateOf(false) }
@@ -63,7 +65,7 @@ fun YouTubeSignInDialog(
                 onCookiesCaptured(www, mob)
             }
         } else if (manual) {
-            hintMessage = "Henüz YouTube oturumu algılanmadı. Önce sayfadan giriş yap."
+            hintMessage = strings.ytCookiesHintMissing
         }
     }
 
@@ -84,15 +86,15 @@ fun YouTubeSignInDialog(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("YouTube ile Giriş Yap") },
+                    title = { Text(strings.ytSignInTitle) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Kapat")
+                            Icon(Icons.Rounded.Close, contentDescription = strings.close)
                         }
                     },
                     actions = {
                         TextButton(onClick = { tryCaptureCookies(manual = true) }) {
-                            Text("Kaydet")
+                            Text(strings.save)
                         }
                     }
                 )

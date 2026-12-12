@@ -12,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.wavedroid.app.data.local.UserPreferencesRepository
 import com.wavedroid.app.data.repository.LibraryRepository
+import com.wavedroid.app.domain.model.AppLanguage
 import com.wavedroid.app.domain.model.PlayerUiState
 import com.wavedroid.app.domain.model.RemoteSearchResult
 import com.wavedroid.app.domain.model.RepeatMode
@@ -23,6 +24,7 @@ import com.wavedroid.app.downloader.FastStreamResolver
 import com.wavedroid.app.downloader.NewPipeYouTubeEngine
 import com.wavedroid.app.downloader.YouTubeCookieStore
 import com.wavedroid.app.downloader.YtDlpErrorMapper
+import com.wavedroid.app.ui.i18n.AppLocalization
 import com.wavedroid.app.widget.WaveDroidWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +66,7 @@ class PlayerManager @Inject constructor(
     private var retriedOnlineTrackId: String? = null
     private var onlineLoadGeneration: Long = 0L
     private var lastOnlineSwitchMs: Long = 0L
+    @Volatile private var currentLanguage: AppLanguage = AppLanguage.SYSTEM
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -72,6 +75,7 @@ class PlayerManager @Inject constructor(
         scope.launch {
             val prefs = preferencesRepository.preferencesFlow.first()
             crossfadeSeconds = prefs.crossfadeSeconds
+            currentLanguage = prefs.appLanguage
             _uiState.update {
                 it.copy(
                     playbackSpeed = prefs.playbackSpeed,
@@ -80,6 +84,7 @@ class PlayerManager @Inject constructor(
             }
             preferencesRepository.preferencesFlow.collect { latest ->
                 crossfadeSeconds = latest.crossfadeSeconds
+                currentLanguage = latest.appLanguage
                 _uiState.update { it.copy(autoQueueEnabled = latest.autoQueueEnabled) }
             }
         }
@@ -515,7 +520,8 @@ class PlayerManager @Inject constructor(
                         isPlaying = false,
                         errorMessage = YtDlpErrorMapper.toUserFriendlyMessage(
                             err.message,
-                            cookieStore.isSignedIn.value
+                            cookieStore.isSignedIn.value,
+                            isEnglish = AppLocalization.resolveIsEnglish(currentLanguage)
                         )
                     )
                 }
@@ -628,6 +634,13 @@ class PlayerManager @Inject constructor(
                 player.seekTo(0L)
             }
             player.play()
+        }
+    }
+
+    fun pausePlayback() {
+        val player = controller ?: return
+        if (player.isPlaying) {
+            player.pause()
         }
     }
 

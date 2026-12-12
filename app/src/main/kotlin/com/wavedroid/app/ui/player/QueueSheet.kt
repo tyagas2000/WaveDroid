@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.model.Track
 import com.wavedroid.app.ui.components.ArtworkImage
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +54,7 @@ fun QueueSheet(
     onMoveItem: (from: Int, to: Int) -> Unit,
     onRemoveItem: (Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -66,11 +68,11 @@ fun QueueSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Sıradakiler",
+                text = strings.upNextTitle,
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                text = "$contextLabel • ${queue.size} şarkı",
+                text = "$contextLabel • ${strings.songsCountFn(queue.size)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -84,11 +86,11 @@ fun QueueSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Akıllı Radyo (Otomatik Sıra)",
+                        text = strings.smartRadioTitle,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
                     )
                     Text(
-                        text = "Liste bitince benzer yerel şarkıları ekle",
+                        text = strings.smartRadioDesc,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -151,7 +153,7 @@ fun QueueSheet(
                         if (isCurrent) {
                             Icon(
                                 imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = "Çalıyor",
+                                contentDescription = strings.playingNow,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 6.dp)
                             )
@@ -161,7 +163,7 @@ fun QueueSheet(
                             IconButton(onClick = { onMoveItem(index, index - 1) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
-                                    contentDescription = "Yukarı taşı",
+                                    contentDescription = strings.moveUp,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -170,7 +172,7 @@ fun QueueSheet(
                             IconButton(onClick = { onMoveItem(index, index + 1) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowDownward,
-                                    contentDescription = "Aşağı taşı",
+                                    contentDescription = strings.moveDown,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -179,7 +181,7 @@ fun QueueSheet(
                             IconButton(onClick = { onRemoveItem(index) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Sıradan çıkar",
+                                    contentDescription = strings.removeFromQueue,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }

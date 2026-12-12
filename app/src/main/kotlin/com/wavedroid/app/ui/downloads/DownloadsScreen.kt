@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wavedroid.app.domain.model.DownloadStatus
 import com.wavedroid.app.domain.model.DownloadTask
 import com.wavedroid.app.ui.components.ArtworkImage
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 import kotlin.math.roundToInt
 
@@ -55,6 +56,7 @@ fun DownloadsScreen(
     onBack: () -> Unit,
     viewModel: DownloadsViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
 
     val activeTasks = tasks.filter {
@@ -73,10 +75,10 @@ fun DownloadsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("İndirme Kuyruğu") },
+                title = { Text(strings.downloadQueueTitle) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 actions = {
@@ -84,7 +86,7 @@ fun DownloadsScreen(
                         TextButton(onClick = viewModel::clearFinished) {
                             Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Temizle")
+                            Text(strings.clear)
                         }
                     }
                 }
@@ -101,12 +103,12 @@ fun DownloadsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "İndirme kuyruğu boş",
+                    text = strings.queueEmptyTitle,
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Ara & İndir ekranından (+) veya format seçme simgesiyle şarkıları ve çalma listelerini kuyruğa ekleyebilirsiniz.",
+                    text = strings.queueEmptyDesc,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -121,7 +123,7 @@ fun DownloadsScreen(
             ) {
                 if (activeTasks.isNotEmpty()) {
                     item {
-                        SectionHeader("Aktif ve Sırada (${activeTasks.size})")
+                        SectionHeader(strings.activeQueuedFn(activeTasks.size))
                     }
                     items(activeTasks, key = { it.id }) { task ->
                         DownloadTaskCard(
@@ -136,7 +138,7 @@ fun DownloadsScreen(
 
                 if (failedOrCancelled.isNotEmpty()) {
                     item {
-                        SectionHeader("Hatalı / İptal (${failedOrCancelled.size})")
+                        SectionHeader(strings.failedCancelledFn(failedOrCancelled.size))
                     }
                     items(failedOrCancelled, key = { it.id }) { task ->
                         DownloadTaskCard(
@@ -151,7 +153,7 @@ fun DownloadsScreen(
 
                 if (completedTasks.isNotEmpty()) {
                     item {
-                        SectionHeader("Tamamlananlar (${completedTasks.size})")
+                        SectionHeader(strings.completedFn(completedTasks.size))
                     }
                     items(completedTasks, key = { it.id }) { task ->
                         DownloadTaskCard(
@@ -186,6 +188,7 @@ private fun DownloadTaskCard(
     onRemove: () -> Unit,
     onPlay: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val isActive = task.status in setOf(
         DownloadStatus.QUEUED,
         DownloadStatus.DOWNLOADING,
@@ -237,7 +240,7 @@ private fun DownloadTaskCard(
                     DownloadStatus.DOWNLOADING,
                     DownloadStatus.CONVERTING -> {
                         IconButton(onClick = onCancel) {
-                            Icon(Icons.Rounded.Close, contentDescription = "İptal")
+                            Icon(Icons.Rounded.Close, contentDescription = strings.cancel)
                         }
                     }
                     DownloadStatus.SAVING -> Unit
@@ -245,13 +248,13 @@ private fun DownloadTaskCard(
                         IconButton(onClick = onPlay) {
                             Icon(
                                 Icons.Rounded.PlayArrow,
-                                contentDescription = "Oynat",
+                                contentDescription = strings.play,
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         Icon(
                             Icons.Rounded.CheckCircle,
-                            contentDescription = "Tamamlandı",
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -259,10 +262,10 @@ private fun DownloadTaskCard(
                     DownloadStatus.FAILED,
                     DownloadStatus.CANCELLED -> {
                         IconButton(onClick = onRetry) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Tekrar Dene")
+                            Icon(Icons.Rounded.Refresh, contentDescription = strings.retry)
                         }
                         IconButton(onClick = onRemove) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Kaldır")
+                            Icon(Icons.Rounded.Close, contentDescription = strings.remove)
                         }
                     }
                 }
@@ -280,11 +283,11 @@ private fun DownloadTaskCard(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 val statusDetail = when (task.status) {
-                    DownloadStatus.QUEUED -> "Sırada bekliyor..."
-                    DownloadStatus.CONVERTING -> "Dosya hazırlanıyor..."
-                    DownloadStatus.SAVING -> "Music/WaveDroid klasörüne kaydediliyor..."
+                    DownloadStatus.QUEUED -> strings.queuedStatus
+                    DownloadStatus.CONVERTING -> strings.preparingFileStatus
+                    DownloadStatus.SAVING -> strings.savingFolderStatus
                     else -> buildString {
-                        append("%${(task.progress * 100).roundToInt()}")
+                        append("${(task.progress * 100).roundToInt()}%")
                         if (task.downloadedBytes > 0L) {
                             append(" • ${FormatUtils.formatFileSize(task.downloadedBytes)}")
                         }
@@ -309,7 +312,7 @@ private fun DownloadTaskCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = task.errorMessage ?: "İndirilemedi",
+                        text = task.errorMessage ?: strings.downloadFailedDefault,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 2,

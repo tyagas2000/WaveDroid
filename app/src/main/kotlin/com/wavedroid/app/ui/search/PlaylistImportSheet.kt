@@ -50,6 +50,7 @@ import com.wavedroid.app.domain.model.AudioFormat
 import com.wavedroid.app.domain.model.RemotePlaylistInfo
 import com.wavedroid.app.domain.model.RemoteSearchResult
 import com.wavedroid.app.ui.components.ArtworkImage
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -68,6 +69,7 @@ fun PlaylistImportSheet(
         createPlaylistName: String?
     ) -> Unit
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedMap = remember(playlistInfo) {
         mutableStateMapOf<String, Boolean>().apply {
@@ -98,11 +100,11 @@ fun PlaylistImportSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Çalma Listesi İçe Aktar",
+                        text = strings.playlistImportTitle,
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "${playlistInfo.title} • ${playlistInfo.items.size} şarkı",
+                        text = "${playlistInfo.title} • ${strings.songsCountFn(playlistInfo.items.size)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -115,7 +117,7 @@ fun PlaylistImportSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Download,
-                        contentDescription = "Çevrimdışı İndirme Seçenekleri",
+                        contentDescription = strings.offlineDownloadOptions,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -126,7 +128,7 @@ fun PlaylistImportSheet(
             OutlinedTextField(
                 value = localPlaylistName,
                 onValueChange = { localPlaylistName = it },
-                label = { Text("Çalma listesi adı") },
+                label = { Text(strings.playlistNameLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -141,7 +143,7 @@ fun PlaylistImportSheet(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Çevrimdışı İndirme Formatı",
+                            text = strings.offlineFormatLabel,
                             style = MaterialTheme.typography.labelLarge
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -174,7 +176,7 @@ fun PlaylistImportSheet(
                         ) {
                             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Çevrimdışı İndir (${selectedItems.size})")
+                            Text(strings.downloadOfflineSelectedFn(selectedItems.size))
                         }
                     }
                 }
@@ -186,7 +188,7 @@ fun PlaylistImportSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${selectedItems.size} / ${playlistInfo.items.size} seçili",
+                    text = strings.selectedOfTotalFn(selectedItems.size, playlistInfo.items.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -194,12 +196,12 @@ fun PlaylistImportSheet(
                     TextButton(onClick = {
                         playlistInfo.items.forEach { selectedMap[it.id] = true }
                     }) {
-                        Text("Tümünü Seç")
+                        Text(strings.selectAll)
                     }
                     TextButton(onClick = {
                         playlistInfo.items.forEach { selectedMap[it.id] = false }
                     }) {
-                        Text("Temizle")
+                        Text(strings.deselectAll)
                     }
                 }
             }
@@ -262,7 +264,7 @@ fun PlaylistImportSheet(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Hemen Dinle")
+                    Text(strings.playPlaylistOnline)
                 }
 
                 Button(
@@ -271,7 +273,7 @@ fun PlaylistImportSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Listeye Kaydet (${selectedItems.size})")
+                    Text(strings.saveAsOnlinePlaylist)
                 }
             }
         }

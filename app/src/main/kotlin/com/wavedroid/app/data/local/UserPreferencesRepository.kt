@@ -7,11 +7,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.wavedroid.app.domain.model.AppLanguage
 import com.wavedroid.app.domain.model.AudioFormat
 import com.wavedroid.app.domain.model.ThemeMode
+import com.wavedroid.app.ui.theme.ThemeColorGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -27,6 +30,10 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val amoledDarkMode: Boolean = false,
     val dynamicColor: Boolean = false,
+    val accentColorArgb: Long = ThemeColorGenerator.DEFAULT_ACCENT_ARGB,
+    val adaptivePlayerColors: Boolean = true,
+    val audioCacheLimitMb: Int = 256,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val crossfadeSeconds: Int = 0,
     val playbackSpeed: Float = 1.0f,
     val equalizerEnabled: Boolean = false,
@@ -53,6 +60,10 @@ class UserPreferencesRepository @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AMOLED_DARK = booleanPreferencesKey("amoled_dark")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val ACCENT_COLOR_ARGB = longPreferencesKey("accent_color_argb")
+        val ADAPTIVE_PLAYER_COLORS = booleanPreferencesKey("adaptive_player_colors")
+        val AUDIO_CACHE_LIMIT_MB = intPreferencesKey("audio_cache_limit_mb")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
@@ -76,6 +87,10 @@ class UserPreferencesRepository @Inject constructor(
             themeMode = ThemeMode.fromString(prefs[Keys.THEME_MODE]),
             amoledDarkMode = prefs[Keys.AMOLED_DARK] ?: false,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
+            accentColorArgb = prefs[Keys.ACCENT_COLOR_ARGB] ?: ThemeColorGenerator.DEFAULT_ACCENT_ARGB,
+            adaptivePlayerColors = prefs[Keys.ADAPTIVE_PLAYER_COLORS] ?: true,
+            audioCacheLimitMb = (prefs[Keys.AUDIO_CACHE_LIMIT_MB] ?: 256).coerceIn(64, 1024),
+            appLanguage = AppLanguage.fromString(prefs[Keys.APP_LANGUAGE]),
             crossfadeSeconds = prefs[Keys.CROSSFADE_SECONDS] ?: 0,
             playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 1.0f,
             equalizerEnabled = prefs[Keys.EQ_ENABLED] ?: false,
@@ -114,6 +129,28 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setDynamicColor(enabled: Boolean) {
         context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setAccentColorArgb(argb: Long) {
+        context.dataStore.edit { it[Keys.ACCENT_COLOR_ARGB] = 0xFF000000L or (argb and 0x00FFFFFFL) }
+    }
+
+    suspend fun setAdaptivePlayerColors(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.ADAPTIVE_PLAYER_COLORS] = enabled }
+    }
+
+    suspend fun setAudioCacheLimitMb(limitMb: Int) {
+        val normalized = when {
+            limitMb <= 64 -> 64
+            limitMb <= 256 -> 256
+            limitMb <= 512 -> 512
+            else -> 1024
+        }
+        context.dataStore.edit { it[Keys.AUDIO_CACHE_LIMIT_MB] = normalized }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.dataStore.edit { it[Keys.APP_LANGUAGE] = language.code }
     }
 
     suspend fun setCrossfadeSeconds(seconds: Int) {

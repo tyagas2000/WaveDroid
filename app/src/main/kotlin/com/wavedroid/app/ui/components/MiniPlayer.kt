@@ -46,7 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.model.PlayerUiState
-import com.wavedroid.app.ui.theme.rememberDominantAlbumColor
+import com.wavedroid.app.ui.i18n.LocalStrings
+import com.wavedroid.app.ui.theme.rememberDominantAlbumColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -60,8 +61,9 @@ fun MiniPlayer(
     @Suppress("UNUSED_PARAMETER") onDownloadPreview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     val track = state.currentTrack ?: return
-    val albumColor = rememberDominantAlbumColor(track.thumbnailUri)
+    val albumColor = rememberDominantAlbumColors(track.thumbnailUri).topColor
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
 
@@ -145,7 +147,7 @@ fun MiniPlayer(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state.isPreviewMode) {
                             Text(
-                                text = "ONLİNE • ",
+                                text = "${strings.onlineBadge} • ",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -163,7 +165,7 @@ fun MiniPlayer(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Beğen",
+                        contentDescription = strings.favoriteAction,
                         tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else primaryTextColor
                     )
                 }
@@ -178,7 +180,7 @@ fun MiniPlayer(
                     } else {
                         Icon(
                             imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (state.isPlaying) "Duraklat" else "Oynat",
+                            contentDescription = if (state.isPlaying) strings.pause else strings.play,
                             tint = primaryTextColor,
                             modifier = Modifier.size(28.dp)
                         )
@@ -189,7 +191,7 @@ fun MiniPlayer(
                     IconButton(onClick = onSkipNext) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = "Sonraki",
+                            contentDescription = strings.next,
                             tint = primaryTextColor
                         )
                     }

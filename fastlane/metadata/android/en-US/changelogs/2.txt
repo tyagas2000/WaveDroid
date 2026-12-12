@@ -1,0 +1,5 @@
+* Added Shazam-style song recognition ("Identify Song") with live soundwave amplitude, NewPipe matching, and local recognition history
+* Added full English & Turkish localization with an instant in-app language switcher in Settings
+* Added custom theme accent color picker (8 presets, HSL sliders, and #HEX input) + Adaptive Player album-art gradient toggle
+* Added configurable Smart Stream Cache (64 MB – 1 GB) with live usage and Clear Cache button
+* Added in-app GitHub Releases update checker

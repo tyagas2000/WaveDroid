@@ -1,12 +1,18 @@
 package com.wavedroid.app.ui.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -29,8 +36,15 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,10 +54,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -52,18 +68,28 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wavedroid.app.BuildConfig
+import com.wavedroid.app.domain.model.AppLanguage
 import com.wavedroid.app.domain.model.AudioFormat
 import com.wavedroid.app.domain.model.ThemeMode
+import com.wavedroid.app.player.AudioCacheManager
+import com.wavedroid.app.ui.i18n.LocalStrings
+import com.wavedroid.app.ui.theme.ThemeColorGenerator
+import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -73,16 +99,31 @@ fun SettingsScreen(
     onShowMessage: (String) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanningAudio.collectAsStateWithLifecycle()
     val deviceFolders by viewModel.deviceFolders.collectAsStateWithLifecycle()
     val isLoadingFolders by viewModel.isLoadingFolders.collectAsStateWithLifecycle()
     val isYouTubeSignedIn by viewModel.isYouTubeSignedIn.collectAsStateWithLifecycle()
+    val cacheUsageBytes by viewModel.cacheUsageBytes.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val updateDialogInfo by viewModel.updateDialogInfo.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var showFolderFilterDialog by remember { mutableStateOf(false) }
     var showYouTubeSignIn by remember { mutableStateOf(false) }
+    var showCustomColorPicker by remember { mutableStateOf(false) }
     var pendingActionAfterPerm by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val initialHsl = remember(prefs.accentColorArgb) {
+        ThemeColorGenerator.rgbToHsl(prefs.accentColorArgb)
+    }
+    var hueSlider by remember(prefs.accentColorArgb) { mutableFloatStateOf(initialHsl.first) }
+    var satSlider by remember(prefs.accentColorArgb) { mutableFloatStateOf(initialHsl.second) }
+    var lightSlider by remember(prefs.accentColorArgb) { mutableFloatStateOf(initialHsl.third) }
+    var hexInput by remember(prefs.accentColorArgb) {
+        mutableStateOf(ThemeColorGenerator.formatHexColor(prefs.accentColorArgb))
+    }
 
     val cookiesFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -92,9 +133,9 @@ fun SettingsScreen(
             context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
         }.getOrNull()
         if (!text.isNullOrBlank() && viewModel.importYouTubeCookiesText(text)) {
-            onShowMessage("YouTube cookies.txt içe aktarıldı.")
+            onShowMessage(strings.ytCookiesImportedMsg)
         } else {
-            onShowMessage("Geçerli bir YouTube Netscape cookies.txt dosyası seçilmedi.")
+            onShowMessage(strings.ytCookiesInvalidMsg)
         }
     }
 
@@ -110,7 +151,7 @@ fun SettingsScreen(
         if (granted) {
             pendingActionAfterPerm?.invoke() ?: viewModel.scanDeviceMusic(onShowMessage)
         } else {
-            onShowMessage("Cihazdaki müzikleri taramak için medya okuma izni gerekli.")
+            onShowMessage(strings.noAudioPermMsg)
         }
         pendingActionAfterPerm = null
     }
@@ -118,10 +159,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ayarlar") },
+                title = { Text(strings.settingsTitle) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 }
             )
@@ -131,14 +172,47 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // App Language Card
+            item {
+                SettingsCard(title = strings.languageCardTitle) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.languageCardSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            AppLanguage.SYSTEM to strings.languageSystem,
+                            AppLanguage.TR to strings.languageTurkish,
+                            AppLanguage.EN to strings.languageEnglish
+                        ).forEach { (lang, label) ->
+                            FilterChip(
+                                selected = prefs.appLanguage == lang,
+                                onClick = { viewModel.setAppLanguage(lang) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+
             // Streaming & Download Engine Card
             item {
-                SettingsCard(title = "Akış ve İndirme Motoru") {
+                SettingsCard(title = strings.engineCardTitle) {
                     Text(
-                        text = "NewPipe Extractor + Media3 OkHttp • Doğrudan M4A / Opus (Hafif Motor)",
+                        text = strings.engineCardSummary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -147,23 +221,15 @@ fun SettingsScreen(
 
             // Optional YouTube Account Cookies
             item {
-                SettingsCard(title = "YouTube Hesabı") {
+                SettingsCard(title = strings.ytAccountTitle) {
                     Text(
-                        text = if (isYouTubeSignedIn) {
-                            "Durum: Bağlı"
-                        } else {
-                            "Durum: Bağlı değil (Opsiyonel)"
-                        },
+                        text = if (isYouTubeSignedIn) strings.ytStatusConnected else strings.ytStatusOptional,
                         style = MaterialTheme.typography.titleSmall,
-                        color = if (isYouTubeSignedIn) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
+                        color = if (isYouTubeSignedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "YouTube bot doğrulaması veya yaş/oturum kısıtlaması istediğinde giriş yapabilirsin. Çerezler yalnızca cihazında tutulur.",
+                        text = strings.ytAccountDesc,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -175,7 +241,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.AccountCircle, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isYouTubeSignedIn) "Oturumu Yenile" else "YouTube ile Giriş Yap")
+                        Text(if (isYouTubeSignedIn) strings.ytRefreshSession else strings.ytSignInBtn)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     FlowRow(
@@ -188,30 +254,30 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("cookies.txt İçe Aktar")
+                            Text(strings.ytImportCookiesBtn)
                         }
                         if (isYouTubeSignedIn) {
                             OutlinedButton(
                                 onClick = {
                                     viewModel.signOutYouTube()
-                                    onShowMessage("YouTube oturumu temizlendi.")
+                                    onShowMessage(strings.ytSignedOutMsg)
                                 },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Çıkış Yap")
+                                Text(strings.ytSignOutBtn)
                             }
                         }
                     }
                 }
             }
 
-            // Default Format & Quality
+            // Default Format
             item {
-                SettingsCard(title = "Varsayılan İndirme Formatı") {
+                SettingsCard(title = strings.defaultFormatTitle) {
                     Text(
-                        text = "Hızlı ekleme (+) ve toplu listelerde kullanılacak format",
+                        text = strings.defaultFormatSubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -228,9 +294,9 @@ fun SettingsScreen(
                 }
             }
 
-            // Storage & Local Scan
+            // Storage, Smart Cache & Local Scan
             item {
-                SettingsCard(title = "Depolama ve Yerel Kütüphane") {
+                SettingsCard(title = strings.storageLibraryTitle) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Rounded.Folder,
@@ -240,11 +306,11 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Kayıt Klasörü: Music/WaveDroid/",
+                                text = strings.saveFolderTitle,
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = "İndirilen tüm müzikler genel Müzik klasöründe saklanır.",
+                                text = strings.saveFolderDesc,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -273,9 +339,9 @@ fun SettingsScreen(
                         if (isScanning) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Taranıyor...")
+                            Text(strings.scanningBtn)
                         } else {
-                            Text("Cihazdaki Yerel Müzikleri Tara")
+                            Text(strings.scanLocalMusicBtn)
                         }
                     }
 
@@ -305,18 +371,57 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         val excludedCount = prefs.excludedScanFolders.size
                         Text(
-                            if (excludedCount > 0) "Klasör Filtresi ($excludedCount hariç)"
-                            else "Klasör Filtresi (Hariç Tutulanlar)"
+                            if (excludedCount > 0) strings.folderFilterExcludedFn(excludedCount)
+                            else strings.folderFilterBtn
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = strings.cacheSectionTitle,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = strings.cacheUsedFn(
+                            FormatUtils.formatFileSize(cacheUsageBytes),
+                            prefs.audioCacheLimitMb
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AudioCacheManager.SUPPORTED_LIMITS_MB.forEach { limitMb ->
+                            val label = if (limitMb >= 1024) "1 GB" else "$limitMb MB"
+                            FilterChip(
+                                selected = prefs.audioCacheLimitMb == limitMb,
+                                onClick = { viewModel.setAudioCacheLimitMb(limitMb) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.clearAudioCache(onShowMessage) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.clearCacheBtn)
                     }
                 }
             }
 
-            // Playback & Appearance
+            // Playback & Appearance + Custom Accent Color Picker
             item {
-                SettingsCard(title = "Oynatıcı ve Görünüm") {
+                SettingsCard(title = strings.appearanceCardTitle) {
                     Text(
-                        text = "Tema Modu",
+                        text = strings.themeModeLabel,
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -325,8 +430,159 @@ fun SettingsScreen(
                             FilterChip(
                                 selected = prefs.themeMode == mode,
                                 onClick = { viewModel.setThemeMode(mode) },
-                                label = { Text(mode.label) }
+                                label = { Text(mode.localizedLabel(strings.isEnglish)) }
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.themeColorLabel,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        TextButton(onClick = { showCustomColorPicker = !showCustomColorPicker }) {
+                            Icon(Icons.Rounded.ColorLens, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(strings.customColorToggle)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ThemeColorGenerator.PRESETS.forEach { preset ->
+                            val selected = prefs.accentColorArgb == preset.argb
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(preset.argb))
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .clickable {
+                                        if (prefs.dynamicColor) viewModel.setDynamicColor(false)
+                                        viewModel.setAccentColorArgb(preset.argb)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = if (strings.isEnglish) preset.nameEn else preset.nameTr,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showCustomColorPicker) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val liveArgb = ThemeColorGenerator.hslToArgb(hueSlider, satSlider, lightSlider)
+
+                            Text("${strings.hueLabel}: ${hueSlider.toInt()}°", style = MaterialTheme.typography.labelMedium)
+                            Slider(
+                                value = hueSlider,
+                                onValueChange = {
+                                    hueSlider = it
+                                    val newColor = ThemeColorGenerator.hslToArgb(hueSlider, satSlider, lightSlider)
+                                    hexInput = ThemeColorGenerator.formatHexColor(newColor)
+                                    if (prefs.dynamicColor) viewModel.setDynamicColor(false)
+                                    viewModel.setAccentColorArgb(newColor)
+                                },
+                                valueRange = 0f..360f
+                            )
+
+                            Text("${strings.saturationLabel}: ${(satSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                            Slider(
+                                value = satSlider,
+                                onValueChange = {
+                                    satSlider = it
+                                    val newColor = ThemeColorGenerator.hslToArgb(hueSlider, satSlider, lightSlider)
+                                    hexInput = ThemeColorGenerator.formatHexColor(newColor)
+                                    if (prefs.dynamicColor) viewModel.setDynamicColor(false)
+                                    viewModel.setAccentColorArgb(newColor)
+                                },
+                                valueRange = 0.25f..1f
+                            )
+
+                            Text("${strings.lightnessLabel}: ${(lightSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                            Slider(
+                                value = lightSlider,
+                                onValueChange = {
+                                    lightSlider = it
+                                    val newColor = ThemeColorGenerator.hslToArgb(hueSlider, satSlider, lightSlider)
+                                    hexInput = ThemeColorGenerator.formatHexColor(newColor)
+                                    if (prefs.dynamicColor) viewModel.setDynamicColor(false)
+                                    viewModel.setAccentColorArgb(newColor)
+                                },
+                                valueRange = 0.25f..0.70f
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(liveArgb))
+                                )
+                                OutlinedTextField(
+                                    value = hexInput,
+                                    onValueChange = { hexInput = it },
+                                    label = { Text(strings.hexColorFieldLabel) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        val parsed = ThemeColorGenerator.parseHexColor(hexInput)
+                                        if (parsed != null) {
+                                            if (prefs.dynamicColor) viewModel.setDynamicColor(false)
+                                            viewModel.setAccentColorArgb(parsed)
+                                        } else {
+                                            onShowMessage(strings.invalidHexMsg)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(strings.applyHexBtn)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.setAccentColorArgb(ThemeColorGenerator.DEFAULT_ACCENT_ARGB)
+                                    hexInput = ThemeColorGenerator.formatHexColor(ThemeColorGenerator.DEFAULT_ACCENT_ARGB)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(strings.resetRedBtn)
+                            }
                         }
                     }
 
@@ -338,9 +594,9 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("AMOLED Saf Siyah Tema", style = MaterialTheme.typography.bodyLarge)
+                            Text(strings.amoledTitle, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Koyu modda OLED ekranlar için tam siyah arka plan",
+                                strings.amoledDesc,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -359,9 +615,9 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Material You Dinamik Renk", style = MaterialTheme.typography.bodyLarge)
+                            Text(strings.dynamicColorTitle, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Android 12+ duvar kağıdı renklerini kullan",
+                                strings.dynamicColorDesc,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -372,15 +628,36 @@ fun SettingsScreen(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(strings.adaptivePlayerTitle, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                strings.adaptivePlayerDesc,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = prefs.adaptivePlayerColors,
+                            onCheckedChange = viewModel::setAdaptivePlayerColors
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Çapraz Geçiş (Crossfade)", style = MaterialTheme.typography.bodyLarge)
+                        Text(strings.crossfadeLabel, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            text = if (prefs.crossfadeSeconds == 0) "Kapalı" else "${prefs.crossfadeSeconds} sn",
+                            text = if (prefs.crossfadeSeconds == 0) strings.off else strings.secondsShortFn(prefs.crossfadeSeconds),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -400,9 +677,9 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Akıllı Radyo (Otomatik Sıra)", style = MaterialTheme.typography.bodyLarge)
+                            Text(strings.autoQueueTitle, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Çalma sırası bitince benzer yerel şarkıları ekle",
+                                strings.autoQueueDesc,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -417,7 +694,7 @@ fun SettingsScreen(
 
             // Stats & Backup
             item {
-                SettingsCard(title = "İstatistik ve Yedekleme") {
+                SettingsCard(title = strings.backupStatsTitle) {
                     Button(
                         onClick = onOpenStats,
                         shape = RoundedCornerShape(12.dp),
@@ -425,7 +702,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.BarChart, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("WaveDroid Özet (Dinleme İstatistikleri)")
+                        Text(strings.listeningStatsBtn)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
@@ -435,7 +712,35 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.Backup, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Çalma Listelerini JSON Olarak Yedekle")
+                        Text(strings.exportPlaylistsBtn)
+                    }
+                }
+            }
+
+            // Updates & About Card
+            item {
+                SettingsCard(title = strings.updatesCardTitle) {
+                    Text(
+                        text = strings.currentVersionFn(BuildConfig.VERSION_NAME),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = { viewModel.checkForUpdates(onShowMessage) },
+                        enabled = !isCheckingUpdate,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isCheckingUpdate) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.checkingUpdatesBtn)
+                        } else {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.checkForUpdatesBtn)
+                        }
                     }
                 }
             }
@@ -445,16 +750,16 @@ fun SettingsScreen(
     if (showFolderFilterDialog) {
         AlertDialog(
             onDismissRequest = { showFolderFilterDialog = false },
-            title = { Text("Taranacak Klasörler") },
+            title = { Text(strings.folderFilterDialogTitle) },
             text = {
                 if (isLoadingFolders) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("Klasörler okunuyor...")
+                        Text(strings.loadingText)
                     }
                 } else if (deviceFolders.isEmpty()) {
-                    Text("Cihazda ses klasörü bulunamadı.")
+                    Text(strings.folderFilterDialogEmpty)
                 } else {
                     LazyColumn(
                         modifier = Modifier
@@ -477,7 +782,7 @@ fun SettingsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(folder.folderName, style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "${folder.trackCount} ses dosyası",
+                                        strings.songsCountFn(folder.trackCount),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -489,7 +794,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showFolderFilterDialog = false }) {
-                    Text("Tamam")
+                    Text(strings.close)
                 }
             }
         )
@@ -501,9 +806,57 @@ fun SettingsScreen(
             onCookiesCaptured = { wwwCookies, mobileCookies ->
                 showYouTubeSignIn = false
                 if (viewModel.saveYouTubeCookies(wwwCookies, mobileCookies)) {
-                    onShowMessage("YouTube hesabı bağlandı.")
+                    onShowMessage(strings.ytSavedMsg)
                 } else {
-                    onShowMessage("YouTube oturum çerezleri kaydedilemedi.")
+                    onShowMessage(strings.ytCookiesInvalidMsg)
+                }
+            }
+        )
+    }
+
+    updateDialogInfo?.let { info ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissUpdateDialog,
+            icon = { Icon(Icons.Rounded.NewReleases, contentDescription = null) },
+            title = { Text(strings.updateAvailableTitleFn(info.latestVersion)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (info.releaseNotes.isNotBlank()) {
+                        Text(
+                            text = info.releaseNotes.take(600),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    info.apkSizeBytes?.let { bytes ->
+                        Text(
+                            text = "APK: ${FormatUtils.formatFileSize(bytes)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                val targetUrl = info.apkDownloadUrl ?: info.releaseUrl
+                Button(
+                    onClick = {
+                        viewModel.dismissUpdateDialog()
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                        }
+                    }
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        if (info.apkDownloadUrl != null) strings.updateDownloadApkBtn
+                        else strings.updateReleasePageBtn
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissUpdateDialog) {
+                    Text(strings.close)
                 }
             }
         )

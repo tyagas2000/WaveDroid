@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wavedroid.app.ui.components.TrackRow
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,15 +50,16 @@ fun StatsScreen(
     onBack: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val stats by viewModel.stats.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("WaveDroid Özet") },
+                title = { Text(strings.statsScreenTitle) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 }
             )
@@ -88,7 +90,7 @@ fun StatsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Dinleme Özeti",
+                            text = strings.listeningSummaryTitle,
                             style = MaterialTheme.typography.titleLarge,
                             color = Color.White
                         )
@@ -96,15 +98,15 @@ fun StatsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            StatMetric("${stats.estimatedMinutes} dk", "Dinleme Süresi", Modifier.weight(1f))
-                            StatMetric("${stats.totalPlays}", "Toplam Çalma", Modifier.weight(1f))
+                            StatMetric(strings.minutesShortFn(stats.estimatedMinutes.toInt()), strings.listeningTimeLabel, Modifier.weight(1f))
+                            StatMetric("${stats.totalPlays}", strings.totalPlaysLabel, Modifier.weight(1f))
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            StatMetric("${stats.totalTracks} şarkı", FormatUtils.formatFileSize(stats.totalLibraryBytes), Modifier.weight(1f))
-                            StatMetric("${stats.favoriteCount}", "Beğenilen", Modifier.weight(1f))
+                            StatMetric(strings.songsCountFn(stats.totalTracks), FormatUtils.formatFileSize(stats.totalLibraryBytes), Modifier.weight(1f))
+                            StatMetric("${stats.favoriteCount}", strings.likedLabel, Modifier.weight(1f))
                         }
                     }
                 }
@@ -119,7 +121,7 @@ fun StatsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Son 7 Gün Aktivitesi",
+                            text = strings.last7DaysTitle,
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -181,7 +183,7 @@ fun StatsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "En Çok Dinlenen Sanatçılar",
+                                text = strings.topArtistsTitle,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             val maxArtistPlays = stats.topArtists.maxOf { it.playCount }.coerceAtLeast(1)
@@ -199,7 +201,7 @@ fun StatsScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         Text(
-                                            text = "${artistStat.playCount} çalma",
+                                            text = strings.playsSuffixFn(artistStat.playCount),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -222,7 +224,7 @@ fun StatsScreen(
             if (stats.topTracks.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Favori Parçaların",
+                        text = strings.favoriteTracksTitle,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 4.dp)
                     )

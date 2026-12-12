@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.model.Playlist
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +46,7 @@ fun AddToPlaylistSheet(
     onSelectPlaylist: (Playlist) -> Unit,
     onCreatePlaylistAndAdd: (name: String, description: String) -> Unit
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showCreateDialog by remember { mutableStateOf(false) }
 
@@ -59,7 +61,7 @@ fun AddToPlaylistSheet(
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "Çalma Listesine Ekle",
+                text = strings.addToPlaylistOption,
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
@@ -91,7 +93,7 @@ fun AddToPlaylistSheet(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Yeni Çalma Listesi Oluştur",
+                        text = strings.createNewPlaylistAction,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -104,7 +106,7 @@ fun AddToPlaylistSheet(
 
             if (playlists.isEmpty()) {
                 Text(
-                    text = "Henüz bir çalma listeniz yok. Yukarıdan yeni bir liste oluşturabilirsiniz.",
+                    text = strings.noPlaylistsYetHint,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp)
@@ -137,7 +139,7 @@ fun AddToPlaylistSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${playlist.trackCount} şarkı",
+                                    text = strings.songsCountFn(playlist.trackCount),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

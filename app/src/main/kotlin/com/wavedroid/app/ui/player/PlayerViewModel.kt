@@ -2,6 +2,7 @@ package com.wavedroid.app.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wavedroid.app.data.local.UserPreferencesRepository
 import com.wavedroid.app.data.remote.LyricsFetcher
 import com.wavedroid.app.data.repository.LibraryRepository
 import com.wavedroid.app.domain.model.EqualizerState
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,10 +27,15 @@ class PlayerViewModel @Inject constructor(
     private val playerManager: PlayerManager,
     private val equalizerController: EqualizerController,
     private val libraryRepository: LibraryRepository,
-    private val lyricsFetcher: LyricsFetcher
+    private val lyricsFetcher: LyricsFetcher,
+    preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     val playerState: StateFlow<PlayerUiState> = playerManager.uiState
+
+    val adaptivePlayerColors: StateFlow<Boolean> = preferencesRepository.preferencesFlow
+        .map { it.adaptivePlayerColors }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val equalizerState: StateFlow<EqualizerState> = equalizerController.state
 
@@ -39,6 +46,8 @@ class PlayerViewModel @Inject constructor(
     val isFetchingLyrics: StateFlow<Boolean> = _isFetchingLyrics.asStateFlow()
 
     fun togglePlayPause() = playerManager.togglePlayPause()
+
+    fun pausePlayback() = playerManager.pausePlayback()
 
     fun skipToNext() = playerManager.skipToNext()
 

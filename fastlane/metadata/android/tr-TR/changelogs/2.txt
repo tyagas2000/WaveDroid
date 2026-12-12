@@ -1,0 +1,5 @@
+* Ortamdan çalan müziği mikrofonla dinleyip bulan Shazam benzeri Şarkı Tanıma ("Şarkıyı Tanı") ve tanıma geçmişi eklendi
+* Ayarlardan anında değiştirilebilen tam İngilizce ve Türkçe çoklu dil desteği eklendi
+* Tema rengini istediğiniz renge çevirebileceğiniz renk seçici (8 hazır palet, HSL kaydırıcılar ve #HEX girişi) + kapak rengine göre dinamik tam ekran oynatıcı ayarı eklendi
+* Ayarlanabilir Akıllı Akış Önbelleği (64 MB – 1 GB) ve önbellek temizleme eklendi
+* Ayarlara GitHub Releases üzerinden uygulama içi güncelleme denetleyici eklendi

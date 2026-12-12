@@ -12,8 +12,6 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -24,7 +22,6 @@ import com.wavedroid.app.MainActivity
 import com.wavedroid.app.widget.WaveDroidWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import okhttp3.OkHttpClient
-import java.io.File
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -38,9 +35,9 @@ class WaveDroidPlaybackService : MediaSessionService() {
 
     @Inject lateinit var audioSessionHolder: AudioSessionHolder
     @Inject lateinit var okHttpClient: OkHttpClient
+    @Inject lateinit var audioCacheManager: AudioCacheManager
 
     private var mediaSession: MediaSession? = null
-    private var simpleCache: SimpleCache? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -67,12 +64,7 @@ class WaveDroidPlaybackService : MediaSessionService() {
             }
         }
 
-        val streamCacheDir = File(cacheDir, "media_stream_cache").apply { mkdirs() }
-        val cache = SimpleCache(
-            streamCacheDir,
-            LeastRecentlyUsedCacheEvictor(64L * 1024L * 1024L),
-            StandaloneDatabaseProvider(this)
-        ).also { simpleCache = it }
+        val cache = audioCacheManager.getOrCreateCache()
 
         val cacheFactory = CacheDataSource.Factory()
             .setCache(cache)
@@ -206,10 +198,6 @@ class WaveDroidPlaybackService : MediaSessionService() {
             player.release()
             release()
             mediaSession = null
-        }
-        runCatching {
-            simpleCache?.release()
-            simpleCache = null
         }
         super.onDestroy()
     }

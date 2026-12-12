@@ -80,6 +80,7 @@ import com.wavedroid.app.ui.components.AudioTrimSheet
 import com.wavedroid.app.ui.components.CreatePlaylistDialog
 import com.wavedroid.app.ui.components.EditTrackMetadataDialog
 import com.wavedroid.app.ui.components.TrackRow
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.ui.player.LyricsSheet
 
 @Composable
@@ -90,6 +91,7 @@ fun LibraryScreen(
     onShowMessage: (String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isTrimBusy by viewModel.isTrimBusy.collectAsStateWithLifecycle()
     val isFetchingLyrics by viewModel.isFetchingLyrics.collectAsStateWithLifecycle()
@@ -138,7 +140,7 @@ fun LibraryScreen(
         trackForCoverPick = null
         if (uri != null && target != null) {
             viewModel.updateTrackCover(target.id, uri) { success ->
-                onShowMessage(if (success) "Kapak fotoğrafı güncellendi" else "Kapak güncellenemedi")
+                onShowMessage(if (success) strings.coverUpdatedMsg else strings.coverUpdateFailedMsg)
             }
         }
     }
@@ -157,7 +159,7 @@ fun LibraryScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Yeni Çalma Listesi")
+                    Icon(Icons.Rounded.Add, contentDescription = strings.newPlaylistTitle)
                 }
             }
         }
@@ -181,10 +183,10 @@ fun LibraryScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { exitSelectionMode() }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Seçimi İptal Et")
+                                Icon(Icons.Rounded.Close, contentDescription = strings.cancel)
                             }
                             Text(
-                                text = "${selectedIds.size} seçili",
+                                text = strings.selectedCountFn(selectedIds.size),
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
@@ -198,18 +200,18 @@ fun LibraryScreen(
                                     selectedIds.addAll(allIds)
                                 }
                             }) {
-                                Icon(Icons.Rounded.SelectAll, contentDescription = "Tümünü Seç")
+                                Icon(Icons.Rounded.SelectAll, contentDescription = strings.selectAll)
                             }
                             IconButton(
                                 onClick = {
                                     val chosen = visibleSelectionPool.filter { it.id in selectedIds }
                                     viewModel.addTracksToQueue(chosen)
-                                    onShowMessage("${chosen.size} şarkı sıraya eklendi")
+                                    onShowMessage(strings.addedToQueueMsgFn(strings.songsCountFn(chosen.size)))
                                     exitSelectionMode()
                                 },
                                 enabled = selectedIds.isNotEmpty()
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Sıraya Ekle")
+                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = strings.addToQueueOption)
                             }
                             IconButton(
                                 onClick = {
@@ -217,7 +219,7 @@ fun LibraryScreen(
                                 },
                                 enabled = selectedIds.isNotEmpty()
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Listeye Ekle")
+                                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = strings.addToPlaylistOption)
                             }
                             IconButton(
                                 onClick = {
@@ -227,7 +229,7 @@ fun LibraryScreen(
                             ) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Sil",
+                                    contentDescription = strings.delete,
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -243,18 +245,18 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kitaplığın",
+                        text = strings.libraryTitle,
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (visibleSelectionPool.isNotEmpty()) {
                             IconButton(onClick = { isSelectionMode = true }) {
-                                Icon(Icons.Rounded.Checklist, contentDescription = "Çoklu Seçim")
+                                Icon(Icons.Rounded.Checklist, contentDescription = strings.multiSelect)
                             }
                         }
                         Box {
                             IconButton(onClick = { sortMenuExpanded = true }) {
-                                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sırala")
+                                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = strings.sortAction)
                             }
                             DropdownMenu(
                                 expanded = sortMenuExpanded,
@@ -264,7 +266,7 @@ fun LibraryScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = sortOption.label,
+                                                text = sortOption.localizedLabel(strings.isEnglish),
                                                 color = if (state.sort == sortOption) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
@@ -287,12 +289,12 @@ fun LibraryScreen(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::setSearchQuery,
-                placeholder = { Text("Kütüphanede ara...") },
+                placeholder = { Text(strings.searchLibraryHint) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Temizle")
+                            Icon(Icons.Rounded.Close, contentDescription = strings.clear)
                         }
                     }
                 },
@@ -314,7 +316,7 @@ fun LibraryScreen(
                             exitSelectionMode()
                             viewModel.setFilter(filter)
                         },
-                        label = { Text(filter.label) }
+                        label = { Text(filter.localizedLabel(strings.isEnglish)) }
                     )
                 }
             }
@@ -326,7 +328,8 @@ fun LibraryScreen(
                 if (state.filter == LibraryFilter.ALL || state.filter == LibraryFilter.PLAYLISTS) {
                     item {
                         FavoriteSummaryRow(
-                            count = state.favoriteTracks.size,
+                            title = strings.favoritesTitle,
+                            subtitle = strings.songsCountFn(state.favoriteTracks.size),
                             onClick = { viewModel.setFilter(LibraryFilter.FAVORITES) }
                         )
                     }
@@ -334,7 +337,7 @@ fun LibraryScreen(
                     if (state.playlists.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Çalma Listelerin (${state.playlists.size})",
+                                text = strings.yourPlaylistsCountFn(state.playlists.size),
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
@@ -342,6 +345,7 @@ fun LibraryScreen(
                         items(state.playlists, key = { "pl_${it.id}" }) { playlist ->
                             PlaylistRow(
                                 playlist = playlist,
+                                subtitle = strings.songsCountFn(playlist.trackCount),
                                 onClick = { onOpenPlaylist(playlist.id) }
                             )
                         }
@@ -351,7 +355,7 @@ fun LibraryScreen(
                 if (state.filter == LibraryFilter.FAVORITES) {
                     if (state.favoriteTracks.isEmpty()) {
                         item {
-                            EmptyLibraryHint("Henüz beğendiğiniz bir şarkı yok.")
+                            EmptyLibraryHint(strings.noFavoritesYet)
                         }
                     } else {
                         itemsIndexed(state.favoriteTracks, key = { _, t -> "fav_${t.id}" }) { index, track ->
@@ -364,7 +368,7 @@ fun LibraryScreen(
                                     if (isSelectionMode) {
                                         toggleSelect(track.id)
                                     } else {
-                                        viewModel.playTracks(state.favoriteTracks, index, "Beğenilen Şarkılar")
+                                        viewModel.playTracks(state.favoriteTracks, index, strings.favoritesTitle)
                                     }
                                 },
                                 onLongClick = {
@@ -374,15 +378,15 @@ fun LibraryScreen(
                                 onToggleFavorite = { viewModel.toggleFavorite(track) },
                                 onPlayNext = {
                                     viewModel.playNext(track)
-                                    onShowMessage("Sıradaki olarak eklendi")
+                                    onShowMessage(strings.addedNextMsgFn(track.title))
                                 },
                                 onAddToQueue = {
                                     viewModel.addToQueue(track)
-                                    onShowMessage("Sıraya eklendi")
+                                    onShowMessage(strings.addedToQueueMsgFn(track.title))
                                 },
                                 onStartRadio = {
                                     viewModel.startLocalRadio(track)
-                                    onShowMessage("${track.artist} radyosu başlatıldı")
+                                    onShowMessage(strings.radioStartedMsgFn(track.artist))
                                 },
                                 onAddToPlaylist = { trackForPlaylist = track },
                                 onEditMetadata = { trackForMetadata = track },
@@ -400,7 +404,7 @@ fun LibraryScreen(
                                     { track.toRemoteSearchResult()?.let(onDownloadTrack) }
                                 } else null,
                                 onDelete = { trackToDelete = track },
-                                deleteLabel = if (track.isOnline) "Kitaplıktan Kaldır" else "Sil"
+                                deleteLabel = if (track.isOnline) strings.removeFromLibrary else strings.delete
                             )
                         }
                     }
@@ -409,7 +413,7 @@ fun LibraryScreen(
                 if (state.filter == LibraryFilter.ARTISTS) {
                     val artistGroups = state.tracks.groupBy { it.artist }.toList().sortedBy { it.first.lowercase() }
                     if (artistGroups.isEmpty()) {
-                        item { EmptyLibraryHint("Kütüphanede henüz şarkı yok.") }
+                        item { EmptyLibraryHint(strings.noTracksForArtist) }
                     } else {
                         items(artistGroups, key = { it.first }) { (artist, artistTracks) ->
                             Row(
@@ -437,7 +441,7 @@ fun LibraryScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${artistTracks.size} şarkı",
+                                        text = strings.songsCountFn(artistTracks.size),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -450,12 +454,12 @@ fun LibraryScreen(
                 if (state.filter == LibraryFilter.ALL || state.filter == LibraryFilter.SONGS) {
                     if (state.tracks.isEmpty()) {
                         item {
-                            EmptyLibraryHint("Henüz şarkı yok. Ara sekmesinden online şarkıları beğenip listene ekleyebilir, çevrimdışı indirebilir veya Ayarlar'dan cihazdaki müzikleri tarayabilirsin.")
+                            EmptyLibraryHint(strings.emptyLibraryHint)
                         }
                     } else {
                         item {
                             Text(
-                                text = "Şarkılar (${state.tracks.size})",
+                                text = strings.songsCountHeaderFn(state.tracks.size),
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
@@ -470,7 +474,7 @@ fun LibraryScreen(
                                     if (isSelectionMode) {
                                         toggleSelect(track.id)
                                     } else {
-                                        viewModel.playTracks(state.tracks, index, "Tüm Şarkılar")
+                                        viewModel.playTracks(state.tracks, index, strings.songsQuick)
                                     }
                                 },
                                 onLongClick = {
@@ -480,15 +484,15 @@ fun LibraryScreen(
                                 onToggleFavorite = { viewModel.toggleFavorite(track) },
                                 onPlayNext = {
                                     viewModel.playNext(track)
-                                    onShowMessage("Sıradaki olarak eklendi")
+                                    onShowMessage(strings.addedNextMsgFn(track.title))
                                 },
                                 onAddToQueue = {
                                     viewModel.addToQueue(track)
-                                    onShowMessage("Sıraya eklendi")
+                                    onShowMessage(strings.addedToQueueMsgFn(track.title))
                                 },
                                 onStartRadio = {
                                     viewModel.startLocalRadio(track)
-                                    onShowMessage("${track.artist} radyosu başlatıldı")
+                                    onShowMessage(strings.radioStartedMsgFn(track.artist))
                                 },
                                 onAddToPlaylist = { trackForPlaylist = track },
                                 onEditMetadata = { trackForMetadata = track },
@@ -506,7 +510,7 @@ fun LibraryScreen(
                                     { track.toRemoteSearchResult()?.let(onDownloadTrack) }
                                 } else null,
                                 onDelete = { trackToDelete = track },
-                                deleteLabel = if (track.isOnline) "Kitaplıktan Kaldır" else "Sil"
+                                deleteLabel = if (track.isOnline) strings.removeFromLibrary else strings.delete
                             )
                         }
                     }
@@ -534,12 +538,12 @@ fun LibraryScreen(
             onSelectPlaylist = { playlist ->
                 viewModel.addTrackToPlaylist(playlist.id, track.id)
                 trackForPlaylist = null
-                onShowMessage("\"${playlist.name}\" listesine eklendi")
+                onShowMessage(strings.addedToPlaylistMsgFn(playlist.name))
             },
             onCreatePlaylistAndAdd = { name, desc ->
                 viewModel.createPlaylistAndAddTrack(name, desc, track.id)
                 trackForPlaylist = null
-                onShowMessage("\"$name\" oluşturuldu ve şarkı eklendi")
+                onShowMessage(strings.createdPlaylistWithTrackMsgFn(name))
             }
         )
     }
@@ -547,19 +551,19 @@ fun LibraryScreen(
     tracksForBatchPlaylist?.let { batch ->
         AddToPlaylistSheet(
             playlists = state.playlists,
-            trackTitle = "${batch.size} seçili şarkı",
+            trackTitle = strings.selectedCountFn(batch.size),
             onDismiss = { tracksForBatchPlaylist = null },
             onSelectPlaylist = { playlist ->
                 viewModel.addTracksToPlaylist(playlist.id, batch.map { it.id })
                 tracksForBatchPlaylist = null
                 exitSelectionMode()
-                onShowMessage("${batch.size} şarkı \"${playlist.name}\" listesine eklendi")
+                onShowMessage(strings.addedToPlaylistMsgFn(playlist.name))
             },
             onCreatePlaylistAndAdd = { name, desc ->
                 viewModel.createPlaylistAndAddTracks(name, desc, batch.map { it.id })
                 tracksForBatchPlaylist = null
                 exitSelectionMode()
-                onShowMessage("\"$name\" oluşturuldu ve ${batch.size} şarkı eklendi")
+                onShowMessage(strings.createdPlaylistWithTrackMsgFn(name))
             }
         )
     }
@@ -573,7 +577,7 @@ fun LibraryScreen(
             onConfirm = { title, artist, album ->
                 viewModel.updateMetadata(track.id, title, artist, album)
                 trackForMetadata = null
-                onShowMessage("Şarkı bilgileri güncellendi")
+                onShowMessage(strings.save)
             }
         )
     }
@@ -586,7 +590,7 @@ fun LibraryScreen(
             onDismiss = { trackForLyrics = null },
             onSaveLyrics = { lyrics ->
                 viewModel.updateLyrics(freshTrack.id, lyrics)
-                onShowMessage("Şarkı sözleri kaydedildi")
+                onShowMessage(strings.lyricsSavedMsg)
             },
             onFetchLyrics = {
                 viewModel.fetchLyricsForTrack(freshTrack, onShowMessage)
@@ -632,11 +636,11 @@ fun LibraryScreen(
     trackToDelete?.let { track ->
         AlertDialog(
             onDismissRequest = { trackToDelete = null },
-            title = { Text(if (track.isOnline) "Şarkıyı Kaldır" else "Şarkıyı Sil") },
+            title = { Text(if (track.isOnline) strings.removeFromLibrary else strings.deleteTrackTitle) },
             text = {
                 Text(
-                    if (track.isOnline) "\"${track.title}\" kitaplıktan kaldırılacak. Emin misiniz?"
-                    else "\"${track.title}\" cihazdan ve kütüphaneden silinecek. Emin misiniz?"
+                    if (track.isOnline) strings.deleteConfirmOnlineTrack
+                    else strings.deleteConfirmTrack
                 )
             },
             confirmButton = {
@@ -644,16 +648,15 @@ fun LibraryScreen(
                     onClick = {
                         viewModel.deleteTrack(track)
                         trackToDelete = null
-                        onShowMessage(if (track.isOnline) "Şarkı kaldırıldı" else "Şarkı silindi")
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text(if (track.isOnline) "Kaldır" else "Sil")
+                    Text(if (track.isOnline) strings.remove else strings.delete)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { trackToDelete = null }) {
-                    Text("İptal")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -662,24 +665,23 @@ fun LibraryScreen(
     tracksToDeleteBatch?.let { batch ->
         AlertDialog(
             onDismissRequest = { tracksToDeleteBatch = null },
-            title = { Text("Seçili Şarkıları Kaldır / Sil") },
-            text = { Text("${batch.size} seçili şarkı kitaplıktan kaldırılacak (cihazdaki yerel dosyalar silinecek). Emin misiniz?") },
+            title = { Text(strings.deleteTracksBatchTitleFn(batch.size)) },
+            text = { Text(strings.deleteConfirmTrack) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.deleteTracks(batch)
                         tracksToDeleteBatch = null
                         exitSelectionMode()
-                        onShowMessage("${batch.size} şarkı silindi")
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Sil")
+                    Text(strings.delete)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { tracksToDeleteBatch = null }) {
-                    Text("İptal")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -687,7 +689,7 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun FavoriteSummaryRow(count: Int, onClick: () -> Unit) {
+private fun FavoriteSummaryRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -709,11 +711,11 @@ private fun FavoriteSummaryRow(count: Int, onClick: () -> Unit) {
         Spacer(modifier = Modifier.width(12.dp))
         Column {
             Text(
-                text = "Beğenilen Şarkılar",
+                text = title,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
             )
             Text(
-                text = "$count şarkı",
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -724,6 +726,7 @@ private fun FavoriteSummaryRow(count: Int, onClick: () -> Unit) {
 @Composable
 private fun PlaylistRow(
     playlist: Playlist,
+    subtitle: String,
     onClick: () -> Unit
 ) {
     Row(
@@ -748,7 +751,7 @@ private fun PlaylistRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${playlist.trackCount} şarkı",
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

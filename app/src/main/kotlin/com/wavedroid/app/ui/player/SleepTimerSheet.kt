@@ -20,8 +20,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -35,6 +35,7 @@ fun SleepTimerSheet(
     onCancelTimer: () -> Unit,
     onSpeedChange: (Float) -> Unit
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -48,16 +49,16 @@ fun SleepTimerSheet(
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "Uyku Zamanlayıcısı & Hız",
+                text = strings.sleepTimerTitle,
                 style = MaterialTheme.typography.titleLarge
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             val statusText = when {
-                endOfTrack -> "Aktif: Bu şarkının sonunda duraklatılacak"
-                remainingMs != null && remainingMs > 0L -> "Kalan süre: ${FormatUtils.formatDurationMs(remainingMs)}"
-                else -> "Zamanlayıcı kapalı"
+                endOfTrack -> strings.timerEndOfTrackStatus
+                remainingMs != null && remainingMs > 0L -> strings.timerRemainingFn(FormatUtils.formatDurationMs(remainingMs))
+                else -> strings.timerOffStatus
             }
             Text(
                 text = statusText,
@@ -78,7 +79,7 @@ fun SleepTimerSheet(
                             onSelectMinutes(mins)
                             onDismiss()
                         },
-                        label = { Text("$mins dk") }
+                        label = { Text(strings.minutesShortFn(mins)) }
                     )
                 }
                 FilterChip(
@@ -87,7 +88,7 @@ fun SleepTimerSheet(
                         onSelectEndOfTrack()
                         onDismiss()
                     },
-                    label = { Text("Şarkı sonu") }
+                    label = { Text(strings.endOfTrackChip) }
                 )
             }
 
@@ -98,14 +99,14 @@ fun SleepTimerSheet(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Zamanlayıcıyı İptal Et")
+                    Text(strings.cancelTimer)
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = String.format(Locale.US, "Çalma Hızı: %.2fx", playbackSpeed),
+                text = strings.playbackSpeedFn(playbackSpeed),
                 style = MaterialTheme.typography.titleMedium
             )
             Slider(

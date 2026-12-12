@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.model.Track
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -70,9 +71,11 @@ fun TrackRow(
     onTrimOrRingtone: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
-    deleteLabel: String = "Sil",
+    deleteLabel: String? = null,
     trailingExtraContent: (@Composable () -> Unit)? = null
 ) {
+    val strings = LocalStrings.current
+    val resolvedDeleteLabel = deleteLabel ?: strings.delete
     var menuExpanded by remember { mutableStateOf(false) }
 
     val rowBackground = when {
@@ -117,7 +120,7 @@ fun TrackRow(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = "Çalıyor",
+                        contentDescription = strings.playingNow,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
@@ -168,7 +171,7 @@ fun TrackRow(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Download,
-                        contentDescription = "Çevrimdışı indir",
+                        contentDescription = strings.downloadOfflineOption,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -179,7 +182,7 @@ fun TrackRow(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Beğen",
+                        contentDescription = strings.favoriteAction,
                         tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -195,7 +198,7 @@ fun TrackRow(
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "Seçenekler",
+                            contentDescription = strings.optionsMenu,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -205,7 +208,7 @@ fun TrackRow(
                     ) {
                         onPlayNext?.let {
                             DropdownMenuItem(
-                                text = { Text("Sıradaki olarak çal") },
+                                text = { Text(strings.playNextOption) },
                                 leadingIcon = { Icon(Icons.Rounded.QueuePlayNext, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -215,7 +218,7 @@ fun TrackRow(
                         }
                         onAddToQueue?.let {
                             DropdownMenuItem(
-                                text = { Text("Sıraya ekle") },
+                                text = { Text(strings.addToQueueOption) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -225,7 +228,7 @@ fun TrackRow(
                         }
                         onStartRadio?.let {
                             DropdownMenuItem(
-                                text = { Text("Benzer Şarkılarla Radyo") },
+                                text = { Text(strings.startRadioOption) },
                                 leadingIcon = { Icon(Icons.Rounded.Radio, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -235,7 +238,7 @@ fun TrackRow(
                         }
                         onAddToPlaylist?.let {
                             DropdownMenuItem(
-                                text = { Text("Çalma listesine ekle") },
+                                text = { Text(strings.addToPlaylistOption) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -245,7 +248,7 @@ fun TrackRow(
                         }
                         onEditMetadata?.let {
                             DropdownMenuItem(
-                                text = { Text("Bilgileri düzenle") },
+                                text = { Text(strings.editMetadataOption) },
                                 leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -255,7 +258,7 @@ fun TrackRow(
                         }
                         onChangeCover?.let {
                             DropdownMenuItem(
-                                text = { Text("Kapak fotoğrafını değiştir") },
+                                text = { Text(strings.changeCoverOption) },
                                 leadingIcon = { Icon(Icons.Rounded.Image, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -265,7 +268,7 @@ fun TrackRow(
                         }
                         onEditLyrics?.let {
                             DropdownMenuItem(
-                                text = { Text("Şarkı sözleri") },
+                                text = { Text(strings.lyricsOption) },
                                 leadingIcon = { Icon(Icons.Rounded.Lyrics, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -275,7 +278,7 @@ fun TrackRow(
                         }
                         onTrimOrRingtone?.let {
                             DropdownMenuItem(
-                                text = { Text("Kırp / Zil sesi yap") },
+                                text = { Text(strings.trimRingtoneOption) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCut, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -285,7 +288,7 @@ fun TrackRow(
                         }
                         onDelete?.let {
                             DropdownMenuItem(
-                                text = { Text(deleteLabel, color = MaterialTheme.colorScheme.error) },
+                                text = { Text(resolvedDeleteLabel, color = MaterialTheme.colorScheme.error) },
                                 leadingIcon = {
                                     Icon(
                                         Icons.Rounded.DeleteOutline,

@@ -60,6 +60,7 @@ import com.wavedroid.app.domain.model.toRemoteSearchResult
 import com.wavedroid.app.ui.components.ArtworkImage
 import com.wavedroid.app.ui.components.CreatePlaylistDialog
 import com.wavedroid.app.ui.components.TrackRow
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +71,7 @@ fun PlaylistDetailScreen(
     onShowMessage: (String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val detail by remember(playlistId) { viewModel.observePlaylistDetail(playlistId) }
         .collectAsStateWithLifecycle(initialValue = null)
     val libState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,7 +86,7 @@ fun PlaylistDetailScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.updatePlaylistCover(playlistId, uri) { ok ->
-                onShowMessage(if (ok) "Liste kapağı güncellendi" else "Kapak güncellenemedi")
+                onShowMessage(if (ok) strings.coverUpdatedMsg else strings.coverUpdateFailedMsg)
             }
         }
     }
@@ -94,22 +96,22 @@ fun PlaylistDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(data?.playlist?.name ?: "Çalma Listesi") },
+                title = { Text(data?.playlist?.name ?: strings.playlistDefaultTitle) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 actions = {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "Menü")
+                        Icon(Icons.Rounded.MoreVert, contentDescription = strings.optionsMenu)
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Listeyi Düzenle") },
+                            text = { Text(strings.editPlaylistAction) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                             onClick = {
                                 menuExpanded = false
@@ -117,7 +119,7 @@ fun PlaylistDetailScreen(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Kapak Fotoğrafını Değiştir") },
+                            text = { Text(strings.changeCoverOption) },
                             leadingIcon = { Icon(Icons.Rounded.Image, null) },
                             onClick = {
                                 menuExpanded = false
@@ -127,21 +129,21 @@ fun PlaylistDetailScreen(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("M3U Olarak Dışa Aktar") },
+                            text = { Text(strings.exportM3uAction) },
                             leadingIcon = { Icon(Icons.Rounded.FileUpload, null) },
                             onClick = {
                                 menuExpanded = false
                                 viewModel.exportPlaylistM3u(playlistId) { result ->
                                     result.onSuccess { path ->
-                                        onShowMessage("Dışa aktarıldı: $path")
+                                        onShowMessage(path)
                                     }.onFailure { err ->
-                                        onShowMessage(err.message ?: "Dışa aktarılamadı")
+                                        onShowMessage(err.message ?: strings.coverUpdateFailedMsg)
                                     }
                                 }
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Listeyi Sil", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(strings.deletePlaylistAction, color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error)
                             },
@@ -163,7 +165,7 @@ fun PlaylistDetailScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Çalma listesi yükleniyor...")
+                Text(strings.loadingPlaylist)
             }
         } else {
             val filteredTracks = data.tracks.filter {
@@ -207,7 +209,7 @@ fun PlaylistDetailScreen(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${data.tracks.size} şarkı",
+                            text = strings.songsCountFn(data.tracks.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -228,7 +230,7 @@ fun PlaylistDetailScreen(
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Çal")
+                                Text(strings.play)
                             }
 
                             OutlinedButton(
@@ -242,7 +244,7 @@ fun PlaylistDetailScreen(
                             ) {
                                 Icon(Icons.Rounded.Shuffle, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Karıştır")
+                                Text(strings.shuffle)
                             }
                         }
 
@@ -251,7 +253,7 @@ fun PlaylistDetailScreen(
                             OutlinedTextField(
                                 value = filterQuery,
                                 onValueChange = { filterQuery = it },
-                                placeholder = { Text("Bu listede ara...") },
+                                placeholder = { Text(strings.filterInPlaylistHint) },
                                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
@@ -264,7 +266,7 @@ fun PlaylistDetailScreen(
                 if (filteredTracks.isEmpty()) {
                     item {
                         Text(
-                            text = "Bu listede henüz şarkı yok. Kitaplık'taki şarkı menüsünden (⋮) veya indirme sırasında format seçme ekranından ekleyebilirsiniz.",
+                            text = strings.emptyPlaylistHint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(20.dp)
@@ -281,16 +283,15 @@ fun PlaylistDetailScreen(
                             onAddToQueue = { viewModel.addToQueue(track) },
                             onStartRadio = {
                                 viewModel.startLocalRadio(track)
-                                onShowMessage("${track.artist} radyosu başlatıldı")
+                                onShowMessage(strings.radioStartedMsgFn(track.artist))
                             },
                             onDownloadOffline = if (track.isOnline) {
                                 { track.toRemoteSearchResult()?.let(onDownloadTrack) }
                             } else null,
                             onDelete = {
                                 viewModel.removeTrackFromPlaylist(playlistId, track.id)
-                                onShowMessage("Listeden çıkarıldı")
                             },
-                            deleteLabel = "Listeden Çıkar",
+                            deleteLabel = strings.removeFromPlaylist,
                             trailingExtraContent = if (filterQuery.isBlank() && data.tracks.size > 1) {
                                 {
                                     Row {
@@ -301,7 +302,7 @@ fun PlaylistDetailScreen(
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.ArrowUpward,
-                                                    contentDescription = "Yukarı",
+                                                    contentDescription = strings.moveUp,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -313,7 +314,7 @@ fun PlaylistDetailScreen(
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.ArrowDownward,
-                                                    contentDescription = "Aşağı",
+                                                    contentDescription = strings.moveDown,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -330,15 +331,14 @@ fun PlaylistDetailScreen(
 
     if (showRenameDialog && data != null) {
         CreatePlaylistDialog(
-            title = "Çalma Listesini Düzenle",
+            title = strings.editPlaylistAction,
             initialName = data.playlist.name,
             initialDescription = data.playlist.description,
-            confirmLabel = "Kaydet",
+            confirmLabel = strings.save,
             onDismiss = { showRenameDialog = false },
             onConfirm = { name, desc ->
                 viewModel.renamePlaylist(playlistId, name, desc)
                 showRenameDialog = false
-                onShowMessage("Liste güncellendi")
             }
         )
     }
@@ -346,25 +346,24 @@ fun PlaylistDetailScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Çalma Listesini Sil") },
-            text = { Text("\"${data?.playlist?.name.orEmpty()}\" silinecek. Şarkı dosyaları cihazınızda kalmaya devam edecek.") },
+            title = { Text(strings.deletePlaylistConfirmTitle) },
+            text = { Text(strings.deletePlaylistConfirmBody) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showDeleteConfirm = false
                         viewModel.deletePlaylist(playlistId) {
-                            onShowMessage("Çalma listesi silindi")
                             onBack()
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Sil")
+                    Text(strings.delete)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("İptal")
+                    Text(strings.cancel)
                 }
             }
         )

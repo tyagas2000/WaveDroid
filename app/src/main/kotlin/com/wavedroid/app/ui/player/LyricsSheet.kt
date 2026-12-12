@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wavedroid.app.domain.lyrics.LrcParser
 import com.wavedroid.app.domain.model.Track
+import com.wavedroid.app.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +57,7 @@ fun LyricsSheet(
     onFetchLyrics: (() -> Unit)? = null,
     onSeekTo: ((Long) -> Unit)? = null
 ) {
+    val strings = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isEditing by remember(track.id) { mutableStateOf(false) }
     var draftText by remember(track.id, track.lyrics) { mutableStateOf(track.lyrics.orEmpty()) }
@@ -89,7 +91,7 @@ fun LyricsSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Şarkı Sözleri",
+                        text = strings.lyricsSheetTitle,
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
@@ -115,11 +117,11 @@ fun LyricsSheet(
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Otomatik Bul")
+                            Text(strings.autoFetchLyrics)
                         }
                     }
                     TextButton(onClick = { isEditing = !isEditing }) {
-                        Text(if (isEditing) "Görüntüle" else "Düzenle")
+                        Text(if (isEditing) strings.viewMode else strings.editMode)
                     }
                 }
             }
@@ -130,7 +132,7 @@ fun LyricsSheet(
                 OutlinedTextField(
                     value = draftText,
                     onValueChange = { draftText = it },
-                    label = { Text("Şarkı sözlerini veya [00:15.00] LRC metnini girin") },
+                    label = { Text(strings.lyricsFieldLabel) },
                     minLines = 8,
                     maxLines = 14,
                     modifier = Modifier.fillMaxWidth()
@@ -143,11 +145,11 @@ fun LyricsSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Kaydet")
+                    Text(strings.save)
                 }
             } else if (syncedLines.isNotEmpty()) {
                 Text(
-                    text = "Senkronize sözler • Satıra dokunarak o saniyeye sarabilirsiniz",
+                    text = strings.syncedLyricsHint,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -185,8 +187,7 @@ fun LyricsSheet(
                 }
             } else {
                 Text(
-                    text = track.lyrics?.takeIf { it.isNotBlank() }
-                        ?: "Kayıtlı şarkı sözü yok. 'Otomatik Bul' ile senkronize sözleri çekebilir veya 'Düzenle'ye basıp kendiniz ekleyebilirsiniz.",
+                    text = track.lyrics?.takeIf { it.isNotBlank() } ?: strings.lyricsEmptyMsg,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .fillMaxWidth()

@@ -1,7 +1,9 @@
 package com.wavedroid.app.domain.recommendation
 
+import com.wavedroid.app.domain.model.AppLanguage
 import com.wavedroid.app.domain.model.RemoteSearchResult
 import com.wavedroid.app.domain.model.Track
+import com.wavedroid.app.ui.i18n.AppLocalization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -154,5 +156,17 @@ class RecommendationEngineTest {
             limit = 3
         )
         assertEquals(listOf("same_artist", "fav_other", "plain_other"), picked.map { it.id })
+    }
+
+    @Test
+    fun `English localization and greetings work independently of system locale`() {
+        assertEquals("Good morning", RecommendationEngine.greetingForHour(9, isEnglish = true).title)
+        assertEquals("Good evening", RecommendationEngine.greetingForHour(19, isEnglish = true).title)
+        assertEquals("Morning Kickoff", RecommendationEngine.buildTimeOfDayShelf(8, isEnglish = true).title)
+        assertEquals("English", AppLocalization.stringsFor(AppLanguage.EN).languageEnglish)
+        assertEquals("Home", AppLocalization.stringsFor(AppLanguage.EN).homeTab)
+        assertEquals("Ana Sayfa", AppLocalization.stringsFor(AppLanguage.TR).homeTab)
+        assertTrue(AppLocalization.resolveIsEnglish(AppLanguage.SYSTEM, "en"))
+        assertEquals(false, AppLocalization.resolveIsEnglish(AppLanguage.SYSTEM, "tr"))
     }
 }

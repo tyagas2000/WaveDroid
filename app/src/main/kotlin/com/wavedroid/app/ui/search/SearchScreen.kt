@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -77,14 +78,17 @@ import com.wavedroid.app.downloader.SearchDurationFilter
 import com.wavedroid.app.downloader.SearchSortOrder
 import com.wavedroid.app.ui.components.AddToPlaylistSheet
 import com.wavedroid.app.ui.components.ArtworkImage
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     onOpenDownloads: () -> Unit,
+    onOpenRecognizer: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val recentSearches by viewModel.recentSearches.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -110,29 +114,38 @@ fun SearchScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Ara",
+                    text = strings.searchTitle,
                     style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
-                    text = "Online şarkı ve çalma listesi keşfet",
+                    text = strings.searchSubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onOpenDownloads) {
-                BadgedBox(
-                    badge = {
-                        if (activeDownloads > 0) {
-                            Badge { Text("$activeDownloads") }
-                        }
-                    }
-                ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenRecognizer) {
                     Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = "İndirme Kuyruğu"
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = strings.songRecognitionShortcut,
+                        tint = MaterialTheme.colorScheme.primary
                     )
+                }
+                IconButton(onClick = onOpenDownloads) {
+                    BadgedBox(
+                        badge = {
+                            if (activeDownloads > 0) {
+                                Badge { Text("$activeDownloads") }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = strings.downloadQueueTitle
+                        )
+                    }
                 }
             }
         }
@@ -140,13 +153,13 @@ fun SearchScreen(
         OutlinedTextField(
             value = state.query,
             onValueChange = viewModel::onQueryChange,
-            placeholder = { Text("Şarkı adı, sanatçı veya YouTube/Playlist linki") },
+            placeholder = { Text(strings.searchFieldHint) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Temizle")
+                            Icon(Icons.Rounded.Close, contentDescription = strings.clear)
                         }
                     }
                     IconButton(onClick = {
@@ -155,7 +168,7 @@ fun SearchScreen(
                     }) {
                         Icon(
                             Icons.Rounded.Search,
-                            contentDescription = "Ara",
+                            contentDescription = strings.searchTab,
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -191,14 +204,14 @@ fun SearchScreen(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Filtre & Sırala") }
+                    label = { Text(strings.filterAndSort) }
                 )
             }
             items(SearchContentFilter.entries) { filter ->
                 FilterChip(
                     selected = state.contentFilter == filter,
                     onClick = { viewModel.setContentFilter(filter) },
-                    label = { Text(filter.label) }
+                    label = { Text(filter.localizedLabel(strings.isEnglish)) }
                 )
             }
         }
@@ -218,13 +231,13 @@ fun SearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Süre Filtresi",
+                            text = strings.durationFilterLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (hasActiveExtraFilter) {
                             TextButton(onClick = viewModel::resetFilters) {
-                                Text("Sıfırla")
+                                Text(strings.reset)
                             }
                         }
                     }
@@ -233,14 +246,14 @@ fun SearchScreen(
                             FilterChip(
                                 selected = state.durationFilter == dur,
                                 onClick = { viewModel.setDurationFilter(dur) },
-                                label = { Text(dur.label) }
+                                label = { Text(dur.localizedLabel(strings.isEnglish)) }
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Sıralama",
+                        text = strings.sortOrderLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -250,7 +263,7 @@ fun SearchScreen(
                             FilterChip(
                                 selected = state.sortOrder == sort,
                                 onClick = { viewModel.setSortOrder(sort) },
-                                label = { Text(sort.label) }
+                                label = { Text(sort.localizedLabel(strings.isEnglish)) }
                             )
                         }
                     }
@@ -293,11 +306,11 @@ fun SearchScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Seçili filtrelere uygun sonuç bulunamadı.",
+                                text = strings.noFilterMatches,
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             OutlinedButton(onClick = viewModel::resetFilters) {
-                                Text("Filtreleri Sıfırla")
+                                Text(strings.resetFilters)
                             }
                         }
                     }
@@ -311,11 +324,11 @@ fun SearchScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Son Aramalar",
+                                text = strings.recentSearchesTitle,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             TextButton(onClick = viewModel::clearSearchHistory) {
-                                Text("Temizle")
+                                Text(strings.clear)
                             }
                         }
                         FlowRow(
@@ -334,7 +347,7 @@ fun SearchScreen(
                                         ) {
                                             Icon(
                                                 Icons.Rounded.Close,
-                                                contentDescription = "Kaldır",
+                                                contentDescription = strings.remove,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         }
@@ -355,33 +368,33 @@ fun SearchScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "İpuçları",
+                                text = strings.tipsTitle,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             SearchTipRow(
                                 icon = Icons.Rounded.PlayArrow,
-                                title = "Hemen Online Dinle",
-                                description = "Satıra dokunarak indirmeden ve depolama kullanmadan dinleyin."
+                                title = strings.tipPlayTitle,
+                                description = strings.tipPlayDesc
                             )
                             SearchTipRow(
                                 icon = Icons.Rounded.MoreVert,
-                                title = "Listeye Ekle & Seçenekler (⋮)",
-                                description = "Online şarkıları beğenilenlere ekleyin, çalma listesi oluşturun veya sıraya alın."
+                                title = strings.tipMenuTitle,
+                                description = strings.tipMenuDesc
                             )
                             SearchTipRow(
                                 icon = Icons.Rounded.Download,
-                                title = "Çevrimdışı İndir (İndirme simgesi)",
-                                description = "İstediğiniz şarkıyı çevrimdışı dinlemek için M4A veya Opus olarak kaydedin."
+                                title = strings.tipDownloadTitle,
+                                description = strings.tipDownloadDesc
                             )
                             SearchTipRow(
                                 icon = Icons.Rounded.FilterList,
-                                title = "Filtre & Sırala",
-                                description = "Süre, içerik türü (Müzik, Canlı, Remix, Akustik) ve popülerliğe göre daraltın."
+                                title = strings.tipFilterTitle,
+                                description = strings.tipFilterDesc
                             )
                             SearchTipRow(
                                 icon = Icons.Rounded.Link,
-                                title = "Link & Çalma Listesi",
-                                description = "YouTube şarkı veya çalma listesi bağlantısı yapıştırıp anında çalma listesi oluşturun."
+                                title = strings.tipLinkTitle,
+                                description = strings.tipLinkDesc
                             )
                         }
                     }
@@ -605,6 +618,7 @@ private fun SearchResultCard(
 
             Spacer(modifier = Modifier.width(4.dp))
 
+            val strings = LocalStrings.current
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onDownloadClick,
@@ -612,7 +626,7 @@ private fun SearchResultCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Download,
-                        contentDescription = "Çevrimdışı İndir",
+                        contentDescription = strings.downloadOfflineOption,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(19.dp)
                     )
@@ -625,7 +639,7 @@ private fun SearchResultCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "Seçenekler",
+                            contentDescription = strings.optionsMenu,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -635,7 +649,7 @@ private fun SearchResultCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Çalma listesine ekle") },
+                            text = { Text(strings.addToPlaylistOption) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                             onClick = {
                                 menuExpanded = false
@@ -643,7 +657,7 @@ private fun SearchResultCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Beğenilenlere ekle") },
+                            text = { Text(strings.favoriteAction) },
                             leadingIcon = { Icon(Icons.Rounded.FavoriteBorder, null) },
                             onClick = {
                                 menuExpanded = false
@@ -651,7 +665,7 @@ private fun SearchResultCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Sıradaki olarak çal") },
+                            text = { Text(strings.playNextOption) },
                             leadingIcon = { Icon(Icons.Rounded.QueuePlayNext, null) },
                             onClick = {
                                 menuExpanded = false
@@ -659,7 +673,7 @@ private fun SearchResultCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Sıraya ekle") },
+                            text = { Text(strings.addToQueueOption) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                             onClick = {
                                 menuExpanded = false
@@ -667,7 +681,7 @@ private fun SearchResultCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Benzer Şarkılarla Radyo") },
+                            text = { Text(strings.startRadioOption) },
                             leadingIcon = { Icon(Icons.Rounded.Radio, null) },
                             onClick = {
                                 menuExpanded = false
@@ -675,7 +689,7 @@ private fun SearchResultCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Hızlı çevrimdışı indir") },
+                            text = { Text(strings.downloadOfflineOption) },
                             leadingIcon = { Icon(Icons.Rounded.Download, null) },
                             onClick = {
                                 menuExpanded = false

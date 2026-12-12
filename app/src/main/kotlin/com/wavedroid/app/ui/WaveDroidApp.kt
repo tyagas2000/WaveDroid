@@ -49,6 +49,7 @@ import com.wavedroid.app.downloader.YtDlpParser
 import com.wavedroid.app.ui.components.MiniPlayer
 import com.wavedroid.app.ui.downloads.DownloadsScreen
 import com.wavedroid.app.ui.home.HomeScreen
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.ui.library.LibraryFilter
 import com.wavedroid.app.ui.library.LibraryScreen
 import com.wavedroid.app.ui.library.PlaylistDetailScreen
@@ -57,6 +58,7 @@ import com.wavedroid.app.ui.player.PlayerViewModel
 import com.wavedroid.app.ui.search.FormatSelectionSheet
 import com.wavedroid.app.ui.search.SearchScreen
 import com.wavedroid.app.ui.search.SearchViewModel
+import com.wavedroid.app.ui.search.SongRecognizerSheet
 import com.wavedroid.app.ui.settings.SettingsScreen
 import com.wavedroid.app.ui.stats.StatsScreen
 import kotlinx.coroutines.launch
@@ -82,13 +84,17 @@ fun WaveDroidApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    val strings = LocalStrings.current
     val playerState by playerViewModel.playerState.collectAsStateWithLifecycle()
+    val adaptivePlayerColors by playerViewModel.adaptivePlayerColors.collectAsStateWithLifecycle()
     val eqState by playerViewModel.equalizerState.collectAsStateWithLifecycle()
     val playlists by playerViewModel.playlists.collectAsStateWithLifecycle()
     val isFetchingLyrics by playerViewModel.isFetchingLyrics.collectAsStateWithLifecycle()
     val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
+    val recognitionState by searchViewModel.recognitionState.collectAsStateWithLifecycle()
 
     var showFullPlayer by remember { mutableStateOf(false) }
+    var showSongRecognizer by remember { mutableStateOf(false) }
     var libraryInitialFilter by remember { mutableStateOf<LibraryFilter?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -103,11 +109,11 @@ fun WaveDroidApp(
 
     LaunchedEffect(playerState.errorMessage) {
         val msg = playerState.errorMessage ?: return@LaunchedEffect
-        if (msg.contains("YouTube Hesabı")) {
+        if (msg.contains("YouTube Hesabı") || msg.contains("YouTube Account")) {
             snackbarHostState.currentSnackbarData?.dismiss()
             val result = snackbarHostState.showSnackbar(
                 message = msg,
-                actionLabel = "Ayarlara Git",
+                actionLabel = strings.goToSettings,
                 duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -143,8 +149,8 @@ fun WaveDroidApp(
                 RemoteSearchResult(
                     id = incoming,
                     url = incoming,
-                    title = "Paylaşılan Bağlantı",
-                    artist = "Bilgiler yükleniyor..."
+                    title = strings.sharedLinkTitle,
+                    artist = strings.sharedLinkLoading
                 )
             )
         }
@@ -208,7 +214,7 @@ fun WaveDroidApp(
                                 },
                                 colors = navItemColors,
                                 icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
-                                label = { Text("Ana Sayfa") }
+                                label = { Text(strings.homeTab) }
                             )
                             NavigationBarItem(
                                 selected = currentRoute == Routes.SEARCH,
@@ -223,7 +229,7 @@ fun WaveDroidApp(
                                 },
                                 colors = navItemColors,
                                 icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                label = { Text("Ara") }
+                                label = { Text(strings.searchTab) }
                             )
                             NavigationBarItem(
                                 selected = currentRoute == Routes.LIBRARY,
@@ -239,7 +245,7 @@ fun WaveDroidApp(
                                 },
                                 colors = navItemColors,
                                 icon = { Icon(Icons.Rounded.LibraryMusic, contentDescription = null) },
-                                label = { Text("Kitaplığın") }
+                                label = { Text(strings.libraryTab) }
                             )
                         }
                     }
@@ -292,6 +298,11 @@ fun WaveDroidApp(
                         onOpenFormatForRemote = { remote ->
                             searchViewModel.openFormatSheet(remote)
                         },
+                        onOpenRecognizer = {
+                            playerViewModel.pausePlayback()
+                            searchViewModel.resetRecognition()
+                            showSongRecognizer = true
+                        },
                         onShowMessage = showMessage
                     )
                 }
@@ -299,6 +310,11 @@ fun WaveDroidApp(
                 composable(Routes.SEARCH) {
                     SearchScreen(
                         onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) },
+                        onOpenRecognizer = {
+                            playerViewModel.pausePlayback()
+                            searchViewModel.resetRecognition()
+                            showSongRecognizer = true
+                        },
                         viewModel = searchViewModel
                     )
                 }
@@ -366,6 +382,7 @@ fun WaveDroidApp(
                 state = playerState,
                 equalizerState = eqState,
                 playlists = playlists,
+                adaptivePlayerColors = adaptivePlayerColors,
                 isFetchingLyrics = isFetchingLyrics,
                 onClose = { showFullPlayer = false },
                 onTogglePlayPause = playerViewModel::togglePlayPause,
@@ -377,11 +394,11 @@ fun WaveDroidApp(
                 onToggleFavorite = playerViewModel::toggleFavoriteCurrent,
                 onAddToPlaylist = { playlist ->
                     playerViewModel.addCurrentTrackToPlaylist(playlist.id)
-                    showMessage("\"${playlist.name}\" listesine eklendi")
+                    showMessage(strings.addedToPlaylistMsgFn(playlist.name))
                 },
                 onCreatePlaylistAndAdd = { name, desc ->
                     playerViewModel.createPlaylistAndAddCurrent(name, desc)
-                    showMessage("\"$name\" oluşturuldu ve şarkı eklendi")
+                    showMessage(strings.createdPlaylistWithTrackMsgFn(name))
                 },
                 onMoveQueueItem = playerViewModel::moveQueueItem,
                 onRemoveQueueItem = playerViewModel::removeFromQueue,
@@ -402,7 +419,7 @@ fun WaveDroidApp(
                 onSpeedChange = playerViewModel::setPlaybackSpeed,
                 onSaveLyrics = { trackId, lyrics ->
                     playerViewModel.saveLyrics(trackId, lyrics)
-                    showMessage("Şarkı sözleri kaydedildi")
+                    showMessage(strings.lyricsSavedMsg)
                 },
                 onFetchLyrics = { track ->
                     playerViewModel.fetchLyricsForTrack(track, showMessage)
@@ -411,6 +428,43 @@ fun WaveDroidApp(
                     showFullPlayer = false
                     searchViewModel.openFormatSheet(remote)
                 }
+            )
+        }
+
+        if (showSongRecognizer) {
+            SongRecognizerSheet(
+                state = recognitionState,
+                onDismiss = {
+                    searchViewModel.stopRecognition()
+                    showSongRecognizer = false
+                },
+                onStartListening = {
+                    playerViewModel.pausePlayback()
+                    searchViewModel.startRecognition()
+                },
+                onStopListening = searchViewModel::stopRecognition,
+                onPlayRemote = { remote ->
+                    searchViewModel.stopRecognition()
+                    showSongRecognizer = false
+                    playerViewModel.playPreview(remote)
+                },
+                onDownloadRemote = { remote ->
+                    searchViewModel.stopRecognition()
+                    showSongRecognizer = false
+                    searchViewModel.openFormatSheet(remote)
+                },
+                onSearchQuery = { query ->
+                    navController.navigate(Routes.SEARCH) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                    searchViewModel.executeSearch(query)
+                },
+                onRemoveHistory = searchViewModel::removeRecognitionHistory,
+                onClearHistory = searchViewModel::clearRecognitionHistory
             )
         }
 

@@ -7,21 +7,43 @@ enum class SearchContentFilter(val label: String) {
     MUSIC("Müzik"),
     LIVE("Canlı"),
     REMIX("Remix"),
-    ACOUSTIC("Akustik")
+    ACOUSTIC("Akustik");
+
+    fun localizedLabel(isEnglish: Boolean): String = if (!isEnglish) label else when (this) {
+        ALL -> "All"
+        MUSIC -> "Music"
+        LIVE -> "Live"
+        REMIX -> "Remix"
+        ACOUSTIC -> "Acoustic"
+    }
 }
 
 enum class SearchDurationFilter(val label: String) {
     ANY("Tüm Süreler"),
     SHORT("< 3 dk"),
     STANDARD("3–6 dk"),
-    LONG("> 6 dk")
+    LONG("> 6 dk");
+
+    fun localizedLabel(isEnglish: Boolean): String = if (!isEnglish) label else when (this) {
+        ANY -> "Any Length"
+        SHORT -> "< 3 min"
+        STANDARD -> "3–6 min"
+        LONG -> "> 6 min"
+    }
 }
 
 enum class SearchSortOrder(val label: String) {
     RELEVANCE("Alaka"),
     MOST_VIEWED("En Popüler"),
     SHORTEST("En Kısa"),
-    LONGEST("En Uzun")
+    LONGEST("En Uzun");
+
+    fun localizedLabel(isEnglish: Boolean): String = if (!isEnglish) label else when (this) {
+        RELEVANCE -> "Relevance"
+        MOST_VIEWED -> "Most Popular"
+        SHORTEST -> "Shortest"
+        LONGEST -> "Longest"
+    }
 }
 
 /**

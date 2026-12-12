@@ -59,8 +59,10 @@ class FastStreamResolver internal constructor(
                 resolved.onSuccess { streamUrl ->
                     putCached(key, streamUrl)
                 }
+                inFlight.remove(key, created)
                 created.complete(resolved)
             } catch (t: Throwable) {
+                inFlight.remove(key, created)
                 created.complete(Result.failure(t))
             } finally {
                 inFlight.remove(key, created)

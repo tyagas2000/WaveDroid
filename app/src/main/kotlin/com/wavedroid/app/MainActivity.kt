@@ -9,12 +9,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wavedroid.app.data.local.UserPreferences
 import com.wavedroid.app.data.local.UserPreferencesRepository
 import com.wavedroid.app.ui.WaveDroidApp
+import com.wavedroid.app.ui.i18n.AppLocalization
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.ui.theme.WaveDroidTheme
 import com.wavedroid.app.util.ShareIntentParser
 import dagger.hilt.android.AndroidEntryPoint
@@ -43,16 +46,20 @@ class MainActivity : ComponentActivity() {
                 initialValue = UserPreferences()
             )
             val sharedUrl by sharedUrlFlow.collectAsStateWithLifecycle()
+            val strings = AppLocalization.stringsFor(prefs.appLanguage)
 
-            WaveDroidTheme(
-                themeMode = prefs.themeMode,
-                amoledDarkMode = prefs.amoledDarkMode,
-                dynamicColor = prefs.dynamicColor
-            ) {
-                WaveDroidApp(
-                    sharedUrl = sharedUrl,
-                    onConsumeSharedUrl = { sharedUrlFlow.value = null }
-                )
+            CompositionLocalProvider(LocalStrings provides strings) {
+                WaveDroidTheme(
+                    themeMode = prefs.themeMode,
+                    amoledDarkMode = prefs.amoledDarkMode,
+                    dynamicColor = prefs.dynamicColor,
+                    accentColorArgb = prefs.accentColorArgb
+                ) {
+                    WaveDroidApp(
+                        sharedUrl = sharedUrl,
+                        onConsumeSharedUrl = { sharedUrlFlow.value = null }
+                    )
+                }
             }
         }
     }

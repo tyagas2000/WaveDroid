@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -82,6 +83,7 @@ import com.wavedroid.app.domain.recommendation.ExploreVibeCard
 import com.wavedroid.app.ui.components.AddToPlaylistSheet
 import com.wavedroid.app.ui.components.ArtworkImage
 import com.wavedroid.app.ui.components.TrackRow
+import com.wavedroid.app.ui.i18n.LocalStrings
 import com.wavedroid.app.util.FormatUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -98,9 +100,11 @@ fun HomeScreen(
     onOpenFavorites: () -> Unit,
     onOpenAllSongs: () -> Unit,
     onOpenFormatForRemote: (RemoteSearchResult) -> Unit,
+    onOpenRecognizer: () -> Unit = {},
     onShowMessage: (String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
+    val strings = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -153,10 +157,17 @@ fun HomeScreen(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onOpenRecognizer) {
+                            Icon(
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = strings.songRecognitionShortcut,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         IconButton(onClick = onOpenStats) {
                             Icon(
                                 imageVector = Icons.Rounded.BarChart,
-                                contentDescription = "Dinleme İstatistikleri"
+                                contentDescription = strings.statsShortcut
                             )
                         }
                         IconButton(onClick = onOpenDownloads) {
@@ -169,14 +180,14 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
-                                    contentDescription = "İndirmeler"
+                                    contentDescription = strings.downloadsShortcut
                                 )
                             }
                         }
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Ayarlar"
+                                contentDescription = strings.settingsShortcut
                             )
                         }
                     }
@@ -194,7 +205,7 @@ fun HomeScreen(
                         FilterChip(
                             selected = state.selectedCategory == category,
                             onClick = { viewModel.selectCategory(category) },
-                            label = { Text(category.label) }
+                            label = { Text(category.localizedLabel(strings.isEnglish)) }
                         )
                     }
                 }
@@ -213,16 +224,16 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         QuickShortcutCard(
-                            title = "Beğenilenler",
-                            subtitle = "${state.favoriteTracks.size} şarkı",
+                            title = strings.favoritesQuick,
+                            subtitle = strings.songsCountFn(state.favoriteTracks.size),
                             icon = Icons.Rounded.Favorite,
                             accent = Color(0xFF9B111E),
                             onClick = onOpenFavorites,
                             modifier = Modifier.weight(1f)
                         )
                         QuickShortcutCard(
-                            title = "Tüm Şarkılar",
-                            subtitle = "${state.allTracks.size} parça",
+                            title = strings.songsQuick,
+                            subtitle = strings.songsCountFn(state.allTracks.size),
                             icon = Icons.Rounded.LibraryMusic,
                             accent = Color(0xFF6B0C16),
                             onClick = onOpenAllSongs,
@@ -295,7 +306,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "Şarkı ara, dinle ve listene ekle",
+                                    text = strings.searchEmptyPrompt,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -314,7 +325,7 @@ fun HomeScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Ara")
+                                Text(strings.searchTab)
                             }
                         }
                     }
@@ -341,7 +352,7 @@ fun HomeScreen(
                         IconButton(onClick = viewModel::refreshRecommendations) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Önerileri Yenile"
+                                contentDescription = strings.retry
                             )
                         }
                     }
@@ -371,7 +382,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = viewModel::refreshRecommendations) {
-                                Text("Tekrar Dene")
+                                Text(strings.retry)
                             }
                         }
                     }
@@ -489,10 +500,10 @@ fun HomeScreen(
             if (state.recentlyPlayed.isNotEmpty()) {
                 item {
                     HorizontalTrackSection(
-                        title = "Son Dinlenenler",
+                        title = strings.recentlyPlayedTitle,
                         tracks = state.recentlyPlayed,
                         onTrackClick = { idx ->
-                            viewModel.playTracks(state.recentlyPlayed, idx, "Son Dinlenenler")
+                            viewModel.playTracks(state.recentlyPlayed, idx, strings.recentlyPlayedTitle)
                         }
                     )
                 }
@@ -501,10 +512,10 @@ fun HomeScreen(
             if (state.rediscoveryTracks.isNotEmpty() && state.allTracks.size >= 4) {
                 item {
                     HorizontalTrackSection(
-                        title = "Tekrar Dinle",
+                        title = strings.rediscoverTitle,
                         tracks = state.rediscoveryTracks,
                         onTrackClick = { idx ->
-                            viewModel.playTracks(state.rediscoveryTracks, idx, "Tekrar Dinle")
+                            viewModel.playTracks(state.rediscoveryTracks, idx, strings.rediscoverTitle)
                         }
                     )
                 }
@@ -513,10 +524,10 @@ fun HomeScreen(
             if (state.recentlyAdded.isNotEmpty()) {
                 item {
                     HorizontalTrackSection(
-                        title = "Son Eklenenler",
+                        title = strings.recentlyAddedTitle,
                         tracks = state.recentlyAdded,
                         onTrackClick = { idx ->
-                            viewModel.playTracks(state.recentlyAdded, idx, "Son Eklenenler")
+                            viewModel.playTracks(state.recentlyAdded, idx, strings.recentlyAddedTitle)
                         }
                     )
                 }
@@ -525,7 +536,7 @@ fun HomeScreen(
             if (state.mostPlayed.isNotEmpty()) {
                 item {
                     Text(
-                        text = "En Çok Dinlenenler",
+                        text = strings.mostPlayedTitle,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
                     )
@@ -534,7 +545,7 @@ fun HomeScreen(
                     TrackRow(
                         track = track,
                         isPlayingNow = state.currentPlayingTrackId == track.id,
-                        onClick = { viewModel.playTracks(state.mostPlayed, index, "En Çok Dinlenenler") }
+                        onClick = { viewModel.playTracks(state.mostPlayed, index, strings.mostPlayedTitle) }
                     )
                 }
             }
@@ -555,7 +566,7 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Farklı Türlere Göz At",
+                            text = strings.exploreVibesTitle,
                             style = MaterialTheme.typography.titleLarge
                         )
                     }
@@ -808,7 +819,7 @@ private fun RecommendationCard(
                         } else {
                             Icon(
                                 imageVector = if (isPreviewPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = "Online Dinle",
+                                contentDescription = LocalStrings.current.play,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -835,6 +846,7 @@ private fun RecommendationCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            val strings = LocalStrings.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -846,7 +858,7 @@ private fun RecommendationCard(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = "Çalma listesine ekle",
+                        contentDescription = strings.addToPlaylistOption,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -856,7 +868,7 @@ private fun RecommendationCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Download,
-                        contentDescription = "Çevrimdışı İndir",
+                        contentDescription = strings.downloadOfflineOption,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -867,7 +879,7 @@ private fun RecommendationCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "Seçenekler",
+                            contentDescription = strings.optionsMenu,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -876,7 +888,7 @@ private fun RecommendationCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Beğenilenlere ekle") },
+                            text = { Text(strings.favoriteAction) },
                             leadingIcon = { Icon(Icons.Rounded.FavoriteBorder, null) },
                             onClick = {
                                 menuExpanded = false
@@ -884,7 +896,7 @@ private fun RecommendationCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Sıradaki olarak çal") },
+                            text = { Text(strings.playNextOption) },
                             leadingIcon = { Icon(Icons.Rounded.QueuePlayNext, null) },
                             onClick = {
                                 menuExpanded = false
@@ -892,7 +904,7 @@ private fun RecommendationCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Sıraya ekle") },
+                            text = { Text(strings.addToQueueOption) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                             onClick = {
                                 menuExpanded = false
@@ -900,7 +912,7 @@ private fun RecommendationCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Benzer Şarkılarla Radyo") },
+                            text = { Text(strings.startRadioOption) },
                             leadingIcon = { Icon(Icons.Rounded.Radio, null) },
                             onClick = {
                                 menuExpanded = false
@@ -908,7 +920,7 @@ private fun RecommendationCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Hızlı çevrimdışı indir") },
+                            text = { Text(strings.downloadOfflineOption) },
                             leadingIcon = { Icon(Icons.Rounded.Download, null) },
                             onClick = {
                                 menuExpanded = false

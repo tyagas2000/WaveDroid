@@ -87,6 +87,18 @@ enum class DiscoveryCategory(val label: String, val queries: List<String>) {
     );
 
     val query: String get() = queries.first()
+
+    fun localizedLabel(isEnglish: Boolean): String = if (!isEnglish) label else when (this) {
+        FOR_YOU -> "For You"
+        TRENDING -> "Trending"
+        TURKISH_POP -> "Turkish Pop"
+        RAP -> "Rap & Hip-Hop"
+        POP -> "Global Pop"
+        ROCK -> "Rock"
+        CHILL -> "Chill & Lo-Fi"
+        ELECTRONIC -> "Electronic"
+        ACOUSTIC -> "Acoustic"
+    }
 }
 
 data class ArtistAffinity(
@@ -167,11 +179,69 @@ object RecommendationEngine {
         )
     )
 
-    fun greetingForHour(hourOfDay: Int): GreetingInfo = when (hourOfDay) {
-        in 5..11 -> GreetingInfo("Günaydın", "Güne enerjik bir başlangıç")
-        in 12..16 -> GreetingInfo("İyi günler", "Günün temposunu yakala")
-        in 17..21 -> GreetingInfo("İyi akşamlar", "Akşam keyfine özel seçkiler")
-        else -> GreetingInfo("İyi geceler", "Geceye özel sakin tınılar")
+    fun exploreVibeCards(isEnglish: Boolean = false): List<ExploreVibeCard> = if (!isEnglish) {
+        exploreVibeCards
+    } else {
+        listOf(
+            ExploreVibeCard(
+                id = "tr_alt",
+                title = "Indie Alternative",
+                subtitle = "Fresh independent & modern sounds",
+                query = "indie alternative modern hits official audio",
+                colorHex = 0xFFD62839L
+            ),
+            ExploreVibeCard(
+                id = "anatolian_rock",
+                title = "Classic & Anatolian Rock",
+                subtitle = "Timeless legends and modern covers",
+                query = "classic rock anthems official audio",
+                colorHex = 0xFF9E1B32L
+            ),
+            ExploreVibeCard(
+                id = "nostalgia_90s",
+                title = "90s & 2000s",
+                subtitle = "Unforgettable throwback classics",
+                query = "90s 2000s pop hits throwback official audio",
+                colorHex = 0xFFB5442EL
+            ),
+            ExploreVibeCard(
+                id = "night_lofi",
+                title = "Midnight Lo-Fi",
+                subtitle = "Calm beats and late-night atmosphere",
+                query = "midnight lofi chill beats mix",
+                colorHex = 0xFF6E1D34L
+            ),
+            ExploreVibeCard(
+                id = "workout",
+                title = "Workout",
+                subtitle = "High tempo & pure energy",
+                query = "high energy workout phonk electronic gym music",
+                colorHex = 0xFFC93B4BL
+            ),
+            ExploreVibeCard(
+                id = "acoustic_sessions",
+                title = "Acoustic Sessions",
+                subtitle = "Stripped-back live & warm vocals",
+                query = "acoustic unplugged live sessions official audio",
+                colorHex = 0xFF8C2D41L
+            )
+        )
+    }
+
+    fun greetingForHour(hourOfDay: Int, isEnglish: Boolean = false): GreetingInfo = if (isEnglish) {
+        when (hourOfDay) {
+            in 5..11 -> GreetingInfo("Good morning", "Fresh tracks to start your day")
+            in 12..16 -> GreetingInfo("Good afternoon", "Keep your daytime momentum going")
+            in 17..21 -> GreetingInfo("Good evening", "Curated picks to unwind tonight")
+            else -> GreetingInfo("Good night", "Calm sounds for late-night hours")
+        }
+    } else {
+        when (hourOfDay) {
+            in 5..11 -> GreetingInfo("Günaydın", "Güne enerjik bir başlangıç")
+            in 12..16 -> GreetingInfo("İyi günler", "Günün temposunu yakala")
+            in 17..21 -> GreetingInfo("İyi akşamlar", "Akşam keyfine özel seçkiler")
+            else -> GreetingInfo("İyi geceler", "Geceye özel sakin tınılar")
+        }
     }
 
     fun computeTopArtists(
@@ -213,32 +283,45 @@ object RecommendationEngine {
         category: DiscoveryCategory,
         tracks: List<Track>,
         refreshSeed: Int = 0,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        isEnglish: Boolean = false
     ): Pair<String, String> {
         val seed = refreshSeed.coerceAtLeast(0)
         if (category == DiscoveryCategory.FOR_YOU) {
             val topArtists = computeTopArtists(tracks, limit = 3, nowMs = nowMs)
             if (topArtists.isNotEmpty()) {
                 val artist = topArtists[seed % topArtists.size].artist
-                val suffixes = listOf(
-                    "mix songs official audio",
-                    "benzeri şarkılar playlist",
-                    "akustik ve en iyi şarkıları",
-                    "radio mix official audio"
-                )
+                val suffixes = if (isEnglish) {
+                    listOf(
+                        "mix songs official audio",
+                        "similar tracks playlist",
+                        "acoustic and top hits",
+                        "radio mix official audio"
+                    )
+                } else {
+                    listOf(
+                        "mix songs official audio",
+                        "benzeri şarkılar playlist",
+                        "akustik ve en iyi şarkıları",
+                        "radio mix official audio"
+                    )
+                }
                 val suffix = suffixes[(seed / topArtists.size) % suffixes.size]
-                return "Sana Özel • $artist Tarzı" to "$artist $suffix"
+                val title = if (isEnglish) "For You • $artist Style" else "Sana Özel • $artist Tarzı"
+                return title to "$artist $suffix"
             }
             val query = category.queries[seed % category.queries.size]
-            return "Sana Özel Keşfet" to query
+            val title = if (isEnglish) "Discover For You" else "Sana Özel Keşfet"
+            return title to query
         }
         val query = category.queries[seed % category.queries.size]
-        return category.label to query
+        return category.localizedLabel(isEnglish) to query
     }
 
     fun buildTimeOfDayShelf(
         hourOfDay: Int,
-        refreshSeed: Int = 0
+        refreshSeed: Int = 0,
+        isEnglish: Boolean = false
     ): DiscoveryShelfQuery {
         val seed = refreshSeed.coerceAtLeast(0)
         return when (hourOfDay) {
@@ -249,8 +332,8 @@ object RecommendationEngine {
                     "upbeat morning coffee acoustic playlist"
                 )
                 DiscoveryShelfQuery(
-                    title = "Güne Başlarken",
-                    subtitle = "Sabah saatlerine yakışan taze ritimler",
+                    title = if (isEnglish) "Morning Kickoff" else "Güne Başlarken",
+                    subtitle = if (isEnglish) "Fresh rhythms for the morning" else "Sabah saatlerine yakışan taze ritimler",
                     query = queries[seed % queries.size]
                 )
             }
@@ -261,8 +344,8 @@ object RecommendationEngine {
                     "indie dance pop feel good songs"
                 )
                 DiscoveryShelfQuery(
-                    title = "Odak & Tempo",
-                    subtitle = "Günün ortasında ritmi yükselt",
+                    title = if (isEnglish) "Focus & Tempo" else "Odak & Tempo",
+                    subtitle = if (isEnglish) "Keep the rhythm up mid-day" else "Günün ortasında ritmi yükselt",
                     query = queries[seed % queries.size]
                 )
             }
@@ -273,8 +356,8 @@ object RecommendationEngine {
                     "evening mellow pop acoustic audio"
                 )
                 DiscoveryShelfQuery(
-                    title = "Akşam Modu",
-                    subtitle = "Günün yorgunluğunu atan seçkiler",
+                    title = if (isEnglish) "Evening Mode" else "Akşam Modu",
+                    subtitle = if (isEnglish) "Unwind after a long day" else "Günün yorgunluğunu atan seçkiler",
                     query = queries[seed % queries.size]
                 )
             }
@@ -285,8 +368,8 @@ object RecommendationEngine {
                     "midnight ambient r&b slow jams"
                 )
                 DiscoveryShelfQuery(
-                    title = "Gece Yarısı Seçkisi",
-                    subtitle = "Sessiz saatlere özel sakin parçalar",
+                    title = if (isEnglish) "Late Night Selection" else "Gece Yarısı Seçkisi",
+                    subtitle = if (isEnglish) "Calm tracks for quiet hours" else "Sessiz saatlere özel sakin parçalar",
                     query = queries[seed % queries.size]
                 )
             }
@@ -296,42 +379,73 @@ object RecommendationEngine {
     fun buildExploreNewSoundsShelf(
         selectedCategory: DiscoveryCategory,
         tracks: List<Track>,
-        refreshSeed: Int = 0
+        refreshSeed: Int = 0,
+        isEnglish: Boolean = false
     ): DiscoveryShelfQuery {
         val seed = refreshSeed.coerceAtLeast(0)
-        val pool = listOf(
-            DiscoveryShelfQuery(
-                title = "Yeni Sesler • Anadolu & Alternatif",
-                subtitle = "Alıştığının dışında farklı tarzlar keşfet",
-                query = "modern anadolu rock türkçe alternatif yeni nesil"
-            ),
-            DiscoveryShelfQuery(
-                title = "Gizli Hazineler • Indie & Synth",
-                subtitle = "Keşfedilmeyi bekleyen bağımsız parçalar",
-                query = "hidden gem indie synth pop songs audio"
-            ),
-            DiscoveryShelfQuery(
-                title = "Farklı Ritimler • Caz & Soul",
-                subtitle = "Sıcak enstrümanlar ve yumuşak vokaller",
-                query = "modern neo soul jazz chill vocals audio"
-            ),
-            DiscoveryShelfQuery(
-                title = "Nostalji Köşesi • 90'lar & 2000'ler",
-                subtitle = "Zamansız klasikleri yeniden keşfet",
-                query = "türkçe 90lar 2000ler klasik şarkılar audio"
-            ),
-            DiscoveryShelfQuery(
-                title = "Dünyadan Tınılar • Latin & Afro",
-                subtitle = "Farklı kültürlerden popüler ritimler",
-                query = "afrobeats latin chill pop hits official audio"
+        val pool = if (isEnglish) {
+            listOf(
+                DiscoveryShelfQuery(
+                    title = "Fresh Sounds • Alt & Indie",
+                    subtitle = "Explore genres beyond your daily rotation",
+                    query = "modern indie alternative rock official audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Hidden Gems • Indie & Synth",
+                    subtitle = "Independent tracks waiting to be discovered",
+                    query = "hidden gem indie synth pop songs audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Warm Grooves • Soul & Jazz",
+                    subtitle = "Warm instruments and smooth vocals",
+                    query = "modern neo soul jazz chill vocals audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Throwback Corner • 90s & 2000s",
+                    subtitle = "Rediscover timeless classics",
+                    query = "90s 2000s rock pop classics official audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Global Rhythms • Latin & Afro",
+                    subtitle = "Popular rhythms from around the world",
+                    query = "afrobeats latin chill pop hits official audio"
+                )
             )
-        )
+        } else {
+            listOf(
+                DiscoveryShelfQuery(
+                    title = "Yeni Sesler • Anadolu & Alternatif",
+                    subtitle = "Alıştığının dışında farklı tarzlar keşfet",
+                    query = "modern anadolu rock türkçe alternatif yeni nesil"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Gizli Hazineler • Indie & Synth",
+                    subtitle = "Keşfedilmeyi bekleyen bağımsız parçalar",
+                    query = "hidden gem indie synth pop songs audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Farklı Ritimler • Caz & Soul",
+                    subtitle = "Sıcak enstrümanlar ve yumuşak vokaller",
+                    query = "modern neo soul jazz chill vocals audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Nostalji Köşesi • 90'lar & 2000'ler",
+                    subtitle = "Zamansız klasikleri yeniden keşfet",
+                    query = "türkçe 90lar 2000ler klasik şarkılar audio"
+                ),
+                DiscoveryShelfQuery(
+                    title = "Dünyadan Tınılar • Latin & Afro",
+                    subtitle = "Farklı kültürlerden popüler ritimler",
+                    query = "afrobeats latin chill pop hits official audio"
+                )
+            )
+        }
 
         val localArtistsLower = tracks.map { it.artist.trim().lowercase() }.toSet()
         val filteredPool = pool.filterNot { shelf ->
             when (selectedCategory) {
-                DiscoveryCategory.ROCK -> shelf.title.contains("Anadolu")
-                DiscoveryCategory.CHILL -> shelf.title.contains("Caz")
+                DiscoveryCategory.ROCK -> shelf.title.contains("Anadolu") || shelf.title.contains("Alt")
+                DiscoveryCategory.CHILL -> shelf.title.contains("Caz") || shelf.title.contains("Jazz")
                 else -> false
             } || localArtistsLower.any { artist -> artist.length > 3 && shelf.query.contains(artist) }
         }.ifEmpty { pool }
@@ -342,7 +456,8 @@ object RecommendationEngine {
     fun buildArtistMixQuery(
         tracks: List<Track>,
         refreshSeed: Int = 0,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        isEnglish: Boolean = false
     ): Pair<String, String>? {
         val topArtists = computeTopArtists(tracks, limit = 5, nowMs = nowMs)
         if (topArtists.isEmpty()) return null
@@ -352,8 +467,13 @@ object RecommendationEngine {
         } else {
             topArtists[0]
         }
-        val variants = listOf("benzeri şarkılar mix", "tarzı öneriler playlist", "en sevilenler ve benzerleri")
-        return "${chosen.artist} Benzeri Parçalar" to "${chosen.artist} ${variants[seed % variants.size]}"
+        val variants = if (isEnglish) {
+            listOf("similar songs mix", "artist radio playlist", "top tracks and similar artists")
+        } else {
+            listOf("benzeri şarkılar mix", "tarzı öneriler playlist", "en sevilenler ve benzerleri")
+        }
+        val title = if (isEnglish) "More Like ${chosen.artist}" else "${chosen.artist} Benzeri Parçalar"
+        return title to "${chosen.artist} ${variants[seed % variants.size]}"
     }
 
     fun diversifyResults(
