@@ -1,0 +1,5 @@
+Initial release v1.0.0:
+- Fast online search and audio streaming with NewPipe Extractor + AndroidX Media3 cache
+- Mixed online and offline playlists, favorites, radio, and listening stats
+- Optional offline M4A / Opus / MP3 downloads
+- Equalizer, synced lyrics, Home Screen widget, and Light/Dark/AMOLED themes

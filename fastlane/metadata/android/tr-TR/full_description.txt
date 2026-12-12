@@ -1,0 +1,10 @@
+WaveDroid; Jetpack Compose ve AndroidX Media3 ile geliştirilmiş, açık kaynaklı online müzik dinleme ve yerel müzik kütüphanesi uygulamasıdır.
+
+Özellikler:
+* NewPipe Extractor ve Media3 OkHttp önbelleğiyle hızlı online müzik arama ve kesintisiz akış
+* Online şarkıları ve cihazdaki müzikleri aynı çalma listesi, beğeni ve sırada birleştirme
+* İsteğe bağlı çevrimdışı kaydetme (M4A, Opus, MP3 — gömülü yt-dlp + FFmpeg ile)
+* 5 bantlı Ekolayzer, Bas Güçlendirme, Sanallaştırıcı, Çapraz Geçiş, Oynatma Hızı ve Uyku Zamanlayıcısı
+* Senkronize .lrc şarkı sözleri ve otomatik LRCLIB söz getirme
+* Akıllı Radyo (benzer şarkılarla otomatik sıra) ve dinleme istatistikleri
+* Açık, Koyu ve AMOLED Saf Siyah modlarına sahip koyu kırmızı tema ve Ana Ekran widget'ı

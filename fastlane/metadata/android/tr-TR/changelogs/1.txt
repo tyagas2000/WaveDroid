@@ -1,0 +1,5 @@
+İlk sürüm v1.0.0:
+- NewPipe Extractor ve AndroidX Media3 önbelleği ile hızlı online müzik arama ve akış
+- Karma (online + yerel) çalma listeleri, beğenilenler, radyo ve istatistikler
+- İsteğe bağlı M4A / Opus / MP3 çevrimdışı indirme
+- Ekolayzer, senkronize şarkı sözleri, Ana Ekran widget'ı ve Açık/Koyu/AMOLED temalar
