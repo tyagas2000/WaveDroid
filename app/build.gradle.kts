@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -19,15 +22,49 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    val keyPropsFile = listOf(
+        rootProject.file("key.properties"),
+        File(System.getProperty("user.home"), ".wavedroid-keys/key.properties")
+    ).firstOrNull { it.exists() }
+
+    val keyProps = Properties().apply {
+        keyPropsFile?.inputStream()?.use { load(it) }
+    }
+
+    val releaseStorePath = System.getenv("WAVEDROID_STORE_FILE")
+        ?: keyProps.getProperty("storeFile")
+    val releaseStorePassword = System.getenv("WAVEDROID_STORE_PASSWORD")
+        ?: keyProps.getProperty("storePassword")
+    val releaseKeyAlias = System.getenv("WAVEDROID_KEY_ALIAS")
+        ?: keyProps.getProperty("keyAlias")
+    val releaseKeyPassword = System.getenv("WAVEDROID_KEY_PASSWORD")
+        ?: keyProps.getProperty("keyPassword")
+    val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        File(releaseStorePath).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = File(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -63,9 +100,6 @@ android {
     }
 
     packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -125,10 +159,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.kotlinx.serialization.json)
-
-    // yt-dlp + FFmpeg
-    implementation(libs.youtubedl.android.library)
-    implementation(libs.youtubedl.android.ffmpeg)
 
     // NewPipe Extractor + OkHttp + Desugaring
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)

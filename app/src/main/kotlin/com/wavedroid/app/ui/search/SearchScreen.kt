@@ -371,7 +371,7 @@ fun SearchScreen(
                             SearchTipRow(
                                 icon = Icons.Rounded.Download,
                                 title = "Çevrimdışı İndir (İndirme simgesi)",
-                                description = "İstediğiniz şarkıyı çevrimdışı dinlemek için M4A, Opus veya MP3 olarak kaydedin."
+                                description = "İstediğiniz şarkıyı çevrimdışı dinlemek için M4A veya Opus olarak kaydedin."
                             )
                             SearchTipRow(
                                 icon = Icons.Rounded.FilterList,

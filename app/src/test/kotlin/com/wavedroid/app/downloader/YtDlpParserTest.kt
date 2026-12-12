@@ -52,7 +52,7 @@ class YtDlpParserTest {
     }
 
     @Test
-    fun `parseSingleVideoFormats calculates exact and estimated sizes for M4A Opus and MP3`() {
+    fun `parseSingleVideoFormats calculates exact and estimated sizes for M4A and Opus`() {
         val singleJson = """
             {
               "id": "track99",
@@ -70,17 +70,13 @@ class YtDlpParserTest {
         val (track, options) = YtDlpParser.parseSingleVideoFormats(singleJson)
         assertNotNull(track)
         assertEquals("track99", track?.id)
-        assertEquals(5, options.size)
+        assertEquals(2, options.size)
 
         val m4a = options.first { it.format == AudioFormat.M4A }
         assertEquals(3_250_000L, m4a.estimatedBytes)
 
         val opus = options.first { it.format == AudioFormat.OPUS }
         assertEquals(4_100_000L, opus.estimatedBytes)
-
-        val mp3High = options.first { it.format == AudioFormat.MP3 && it.bitrateKbps == 320 }
-        // 320 * 1000 / 8 * 200 = 8_000_000 + 150_000 = 8_150_000
-        assertEquals(8_150_000L, mp3High.estimatedBytes)
     }
 
     @Test

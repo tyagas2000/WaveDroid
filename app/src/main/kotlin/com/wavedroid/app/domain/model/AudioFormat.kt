@@ -9,8 +9,7 @@ enum class AudioFormat(
     val mimeType: String
 ) {
     M4A("M4A (AAC)", "m4a", "audio/mp4"),
-    OPUS("Opus", "opus", "audio/ogg"),
-    MP3("MP3", "mp3", "audio/mpeg");
+    OPUS("Opus", "webm", "audio/webm");
 
     companion object {
         fun fromString(value: String?): AudioFormat =

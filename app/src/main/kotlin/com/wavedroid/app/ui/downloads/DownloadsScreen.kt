@@ -281,7 +281,7 @@ private fun DownloadTaskCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 val statusDetail = when (task.status) {
                     DownloadStatus.QUEUED -> "Sırada bekliyor..."
-                    DownloadStatus.CONVERTING -> "FFmpeg ile dönüştürülüyor..."
+                    DownloadStatus.CONVERTING -> "Dosya hazırlanıyor..."
                     DownloadStatus.SAVING -> "Music/WaveDroid klasörüne kaydediliyor..."
                     else -> buildString {
                         append("%${(task.progress * 100).roundToInt()}")

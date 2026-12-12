@@ -70,7 +70,7 @@ class NewPipeYouTubeEngineTest {
     }
 
     @Test
-    fun `buildFormatOptions computes bitrates and sizes for M4A, Opus, and MP3 variants`() {
+    fun `buildFormatOptions computes bitrates and sizes for M4A and Opus variants`() {
         val options = NewPipeYouTubeEngine.buildFormatOptions(
             durationSeconds = 200L,
             audioCandidates = listOf(
@@ -78,7 +78,8 @@ class NewPipeYouTubeEngineTest {
                     url = "https://example.com/m4a",
                     isM4a = true,
                     bitrateBps = 192_000,
-                    isOpus = false
+                    isOpus = false,
+                    contentLengthBytes = 4_950_000L
                 ),
                 NewPipeYouTubeEngine.AudioStreamCandidate(
                     url = "https://example.com/opus",
@@ -89,16 +90,51 @@ class NewPipeYouTubeEngineTest {
             )
         )
 
-        assertEquals(5, options.size)
+        assertEquals(2, options.size)
         val m4a = options.first { it.format == AudioFormat.M4A }
         val opus = options.first { it.format == AudioFormat.OPUS }
-        val mp3320 = options.first { it.format == AudioFormat.MP3 && it.bitrateKbps == 320 }
 
         assertEquals(192, m4a.bitrateKbps)
-        assertEquals(4_800_000L, m4a.estimatedBytes)
+        assertEquals(4_950_000L, m4a.estimatedBytes)
         assertEquals(160, opus.bitrateKbps)
         assertEquals(4_000_000L, opus.estimatedBytes)
-        assertEquals(8_150_000L, mp3320.estimatedBytes)
-        assertTrue(options.any { it.format == AudioFormat.MP3 && it.bitrateKbps == 128 })
+        assertTrue(!m4a.requiresTranscode && !opus.requiresTranscode)
+    }
+
+    @Test
+    fun `pickDownloadStream selects requested codec and falls back cleanly`() {
+        val candidates = listOf(
+            NewPipeYouTubeEngine.AudioStreamCandidate(
+                url = "https://rr1.googlevideo.com/m4a_128",
+                isM4a = true,
+                bitrateBps = 128_000,
+                isOpus = false,
+                contentLengthBytes = 3_100_000L,
+                extension = "m4a",
+                mimeType = "audio/mp4"
+            ),
+            NewPipeYouTubeEngine.AudioStreamCandidate(
+                url = "https://rr1.googlevideo.com/opus_160",
+                isM4a = false,
+                bitrateBps = 160_000,
+                isOpus = true,
+                contentLengthBytes = 3_800_000L,
+                extension = "webm",
+                mimeType = "audio/webm"
+            )
+        )
+
+        val pickedM4a = NewPipeYouTubeEngine.pickDownloadStream(candidates, AudioFormat.M4A)
+        assertEquals("https://rr1.googlevideo.com/m4a_128", pickedM4a?.url)
+        assertEquals("m4a", pickedM4a?.extension)
+        assertEquals(3_100_000L, pickedM4a?.contentLengthBytes)
+
+        val pickedOpus = NewPipeYouTubeEngine.pickDownloadStream(candidates, AudioFormat.OPUS)
+        assertEquals("https://rr1.googlevideo.com/opus_160", pickedOpus?.url)
+        assertEquals("webm", pickedOpus?.extension)
+        assertEquals(160, pickedOpus?.bitrateKbps)
+
+        val fallbackOnlyM4a = NewPipeYouTubeEngine.pickDownloadStream(listOf(candidates[0]), AudioFormat.OPUS)
+        assertEquals("https://rr1.googlevideo.com/m4a_128", fallbackOnlyM4a?.url)
     }
 }

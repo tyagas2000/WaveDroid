@@ -15,22 +15,20 @@ import javax.inject.Singleton
 
 /**
  * Resolves direct audio stream URLs rapidly via NewPipe Extractor (pure JVM)
- * with expiry-aware caching, in-flight deduplication, bounded prefetching,
- * and secondary fallback to yt-dlp when needed.
+ * with expiry-aware caching, in-flight deduplication, and bounded prefetching.
  */
 @Singleton
 class FastStreamResolver internal constructor(
     private val primaryResolver: suspend (String) -> Result<String>,
-    private val fallbackResolver: suspend (String) -> Result<String>,
+    private val fallbackResolver: (suspend (String) -> Result<String>)? = null,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
     @Inject
     constructor(
-        newPipeEngine: NewPipeYouTubeEngine,
-        ytDlpEngine: YtDlpEngine
+        newPipeEngine: NewPipeYouTubeEngine
     ) : this(
         primaryResolver = { url -> newPipeEngine.extractAudioStreamUrl(url) },
-        fallbackResolver = { url -> ytDlpEngine.extractPreviewStreamUrl(url) },
+        fallbackResolver = null,
         clockMs = { System.currentTimeMillis() }
     )
 
@@ -115,13 +113,13 @@ class FastStreamResolver internal constructor(
 
     private suspend fun performResolve(videoUrl: String): Result<String> {
         val primaryResult = primaryResolver(videoUrl)
-        if (primaryResult.isSuccess) {
+        if (primaryResult.isSuccess || fallbackResolver == null) {
             return primaryResult
         }
         if (!currentCoroutineContext().isActive) {
             return primaryResult
         }
-        return fallbackResolver(videoUrl)
+        return fallbackResolver.invoke(videoUrl)
     }
 
     private fun getCached(key: String): String? {

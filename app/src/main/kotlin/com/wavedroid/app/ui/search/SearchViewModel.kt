@@ -12,13 +12,11 @@ import com.wavedroid.app.domain.model.RemotePlaylistInfo
 import com.wavedroid.app.domain.model.RemoteSearchResult
 import com.wavedroid.app.domain.model.toOnlineTrack
 import com.wavedroid.app.downloader.DownloadQueueManager
-import com.wavedroid.app.downloader.EngineInitState
 import com.wavedroid.app.downloader.NewPipeYouTubeEngine
 import com.wavedroid.app.downloader.SearchContentFilter
 import com.wavedroid.app.downloader.SearchDurationFilter
 import com.wavedroid.app.downloader.SearchFilterEngine
 import com.wavedroid.app.downloader.SearchSortOrder
-import com.wavedroid.app.downloader.YtDlpEngine
 import com.wavedroid.app.downloader.YtDlpParser
 import com.wavedroid.app.player.PlayerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,7 +48,6 @@ data class SearchUiState(
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val newPipeEngine: NewPipeYouTubeEngine,
-    private val ytDlpEngine: YtDlpEngine,
     private val downloadQueueManager: DownloadQueueManager,
     private val libraryRepository: LibraryRepository,
     private val playerManager: PlayerManager,
@@ -59,8 +56,6 @@ class SearchViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
-
-    val engineInitState: StateFlow<EngineInitState> = ytDlpEngine.initState
 
     val recentSearches: StateFlow<List<String>> = libraryRepository.observeSearchHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -147,8 +142,6 @@ class SearchViewModel @Inject constructor(
 
             if (YtDlpParser.isPlaylistUrl(q)) {
                 val playlistRes = newPipeEngine.inspectPlaylist(q)
-                    .takeIf { res -> res.getOrNull()?.items?.isNotEmpty() == true }
-                    ?: ytDlpEngine.inspectPlaylist(q)
                 playlistRes.onSuccess { playlistInfo ->
                     _uiState.update { state ->
                         val updatedFiltered = SearchFilterEngine.applyFilters(
@@ -173,8 +166,6 @@ class SearchViewModel @Inject constructor(
                 }
             } else {
                 val searchRes = newPipeEngine.search(effectiveQuery, limit = 20)
-                    .takeIf { res -> res.getOrNull()?.isNotEmpty() == true }
-                    ?: ytDlpEngine.search(effectiveQuery, limit = 20)
                 searchRes.onSuccess { items ->
                     _uiState.update { state ->
                         val filtered = SearchFilterEngine.applyFilters(
@@ -303,10 +294,8 @@ class SearchViewModel @Inject constructor(
     fun quickEnqueue(result: RemoteSearchResult) {
         val prefs = userPrefs.value
         val fallbackOptions = YtDlpParser.defaultFallbackOptions(result.durationSeconds)
-        val chosen = fallbackOptions.firstOrNull {
-            it.format == prefs.defaultFormat &&
-                (prefs.defaultFormat != AudioFormat.MP3 || it.bitrateKbps == prefs.defaultBitrate)
-        } ?: fallbackOptions.first()
+        val chosen = fallbackOptions.firstOrNull { it.format == prefs.defaultFormat }
+            ?: fallbackOptions.first()
 
         viewModelScope.launch {
             downloadQueueManager.enqueueTrack(result, chosen)
@@ -326,8 +315,6 @@ class SearchViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val formatRes = newPipeEngine.fetchFormatOptions(result.url)
-                .takeIf { it.isSuccess }
-                ?: ytDlpEngine.fetchFormatOptions(result.url)
             formatRes.onSuccess { (detailedTrack, options) ->
                 _uiState.update { state ->
                     if (state.selectedTrackForFormat?.id == result.id) {

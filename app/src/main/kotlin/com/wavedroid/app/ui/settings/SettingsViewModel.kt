@@ -10,7 +10,6 @@ import com.wavedroid.app.domain.model.AudioFormat
 import com.wavedroid.app.domain.model.ThemeMode
 import com.wavedroid.app.downloader.FastStreamResolver
 import com.wavedroid.app.downloader.YouTubeCookieStore
-import com.wavedroid.app.downloader.YtDlpEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,7 +23,6 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
-    private val ytDlpEngine: YtDlpEngine,
     private val libraryRepository: LibraryRepository,
     private val cookieStore: YouTubeCookieStore,
     private val fastStreamResolver: FastStreamResolver
@@ -34,9 +32,6 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
 
     val isYouTubeSignedIn: StateFlow<Boolean> = cookieStore.isSignedIn
-
-    private val _isUpdatingYtDlp = MutableStateFlow(false)
-    val isUpdatingYtDlp: StateFlow<Boolean> = _isUpdatingYtDlp.asStateFlow()
 
     private val _isScanningAudio = MutableStateFlow(false)
     val isScanningAudio: StateFlow<Boolean> = _isScanningAudio.asStateFlow()
@@ -92,16 +87,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _deviceFolders.value = runCatching { libraryRepository.listDeviceAudioFolders() }.getOrDefault(emptyList())
             _isLoadingFolders.value = false
-        }
-    }
-
-    fun updateYtDlp(onResult: (String) -> Unit) {
-        if (_isUpdatingYtDlp.value) return
-        _isUpdatingYtDlp.value = true
-        viewModelScope.launch {
-            val result = ytDlpEngine.updateYtDlp()
-            _isUpdatingYtDlp.value = false
-            onResult(result.getOrElse { it.message ?: "Güncelleme başarısız oldu" })
         }
     }
 

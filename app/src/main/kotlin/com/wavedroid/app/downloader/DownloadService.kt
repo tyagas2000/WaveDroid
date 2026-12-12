@@ -49,7 +49,7 @@ class DownloadService : Service() {
     @Inject lateinit var downloadTaskDao: DownloadTaskDao
     @Inject lateinit var trackDao: TrackDao
     @Inject lateinit var playlistDao: PlaylistDao
-    @Inject lateinit var ytDlpEngine: YtDlpEngine
+    @Inject lateinit var directAudioDownloader: DirectAudioDownloader
     @Inject lateinit var storageManager: MusicStorageManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -94,7 +94,7 @@ class DownloadService : Service() {
         serviceScope.launch {
             if (activeTaskId == taskId) {
                 cancelledTaskId = taskId
-                ytDlpEngine.cancelProcess(taskId)
+                directAudioDownloader.cancelDownload(taskId)
             }
             downloadTaskDao.updateStatus(taskId, DownloadStatus.CANCELLED.name, "Kullanıcı tarafından iptal edildi")
         }
@@ -138,7 +138,7 @@ class DownloadService : Service() {
             )
 
             var lastUiUpdateMs = 0L
-            val outputFile = ytDlpEngine.downloadAudio(task, tempDir) { percent, eta, speed, downloaded, total, isConverting ->
+            val outputFile = directAudioDownloader.downloadAudio(task, tempDir) { percent, eta, speed, downloaded, total, isConverting ->
                 val now = System.currentTimeMillis()
                 if (now - lastUiUpdateMs >= 350L || isConverting || percent >= 99f) {
                     lastUiUpdateMs = now
@@ -213,7 +213,7 @@ class DownloadService : Service() {
 
             val existingOnline = trackDao.getBySourceId(task.sourceId)?.takeIf { it.toDomain().isOnline }
             val trackId = existingOnline?.id ?: storageManager.newTrackId()
-            val localCoverUri = ytDlpEngine.downloadThumbnailToLocal(task.thumbnailUrl, trackId)
+            val localCoverUri = directAudioDownloader.downloadThumbnailToLocal(task.thumbnailUrl, trackId)
 
             val durationMs = if (savedMedia.durationMs > 0L) {
                 savedMedia.durationMs
@@ -341,7 +341,7 @@ class DownloadService : Service() {
                 "Müzik İndirmeleri",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "yt-dlp müzik indirme kuyruğu ilerleme bildirimleri"
+                description = "WaveDroid müzik indirme kuyruğu ilerleme bildirimleri"
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)

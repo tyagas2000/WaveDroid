@@ -15,7 +15,6 @@ import com.wavedroid.app.domain.recommendation.ExploreVibeCard
 import com.wavedroid.app.domain.recommendation.RecommendationEngine
 import com.wavedroid.app.downloader.DownloadQueueManager
 import com.wavedroid.app.downloader.NewPipeYouTubeEngine
-import com.wavedroid.app.downloader.YtDlpEngine
 import com.wavedroid.app.downloader.YtDlpParser
 import com.wavedroid.app.player.PlayerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -89,7 +88,6 @@ class HomeViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val playerManager: PlayerManager,
     private val newPipeEngine: NewPipeYouTubeEngine,
-    private val ytDlpEngine: YtDlpEngine,
     private val downloadQueueManager: DownloadQueueManager,
     private val preferencesRepository: UserPreferencesRepository,
     downloadQueueCounter: DownloadQueueManager
@@ -172,13 +170,8 @@ class HomeViewModel @Inject constructor(
         refreshAll(fromPullToRefresh = false)
     }
 
-    private suspend fun searchRemote(query: String, limit: Int): Result<List<RemoteSearchResult>> {
-        val primary = newPipeEngine.search(query, limit)
-        if (primary.getOrNull()?.isNotEmpty() == true) {
-            return primary
-        }
-        return ytDlpEngine.search(query, limit)
-    }
+    private suspend fun searchRemote(query: String, limit: Int): Result<List<RemoteSearchResult>> =
+        newPipeEngine.search(query, limit)
 
     fun refreshGreeting() {
         val info = RecommendationEngine.greetingForHour(currentPhoneHour())
@@ -421,10 +414,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val prefs: UserPreferences = preferencesRepository.preferencesFlow.first()
             val options = YtDlpParser.defaultFallbackOptions(item.durationSeconds)
-            val chosen = options.firstOrNull {
-                it.format == prefs.defaultFormat &&
-                    (prefs.defaultFormat != AudioFormat.MP3 || it.bitrateKbps == prefs.defaultBitrate)
-            } ?: options.first()
+            val chosen = options.firstOrNull { it.format == prefs.defaultFormat }
+                ?: options.first()
 
             downloadQueueManager.enqueueTrack(item, chosen)
             onQueued("\"${item.title}\" kuyruğa eklendi (${chosen.label})")

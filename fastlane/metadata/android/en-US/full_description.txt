@@ -3,7 +3,7 @@ WaveDroid is a modern open-source music streaming and local library player built
 Features:
 * Fast online music search, recommendations, and streaming via NewPipe Extractor & Media3 OkHttp cache
 * Unified hybrid playlists and favorites mixing online tracks and offline downloads
-* Optional offline saving (M4A, Opus, MP3) via embedded yt-dlp and FFmpeg
+* Optional offline saving in native M4A (AAC) and Opus (WebM) directly via NewPipe Extractor & OkHttp
 * Built-in 5-band Equalizer, Bass Boost, Virtualizer, Loudness Enhancer, Crossfade, and Sleep Timer
 * Synced .lrc lyrics editor and LRCLIB auto-fetch
 * Smart local + online Radio auto-queue

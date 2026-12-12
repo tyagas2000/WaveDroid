@@ -74,9 +74,7 @@ class DownloadQueueManager @Inject constructor(
         val baseTime = System.currentTimeMillis()
         items.forEachIndexed { index, item ->
             val options = YtDlpParser.defaultFallbackOptions(item.durationSeconds)
-            val chosen = options.firstOrNull {
-                it.format == format && (format != AudioFormat.MP3 || it.bitrateKbps == bitrateKbps)
-            } ?: options.first()
+            val chosen = options.firstOrNull { it.format == format } ?: options.first()
 
             val entity = DownloadTaskEntity(
                 id = UUID.randomUUID().toString(),

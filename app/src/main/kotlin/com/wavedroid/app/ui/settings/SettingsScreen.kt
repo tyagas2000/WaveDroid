@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -75,7 +74,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-    val isUpdating by viewModel.isUpdatingYtDlp.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanningAudio.collectAsStateWithLifecycle()
     val deviceFolders by viewModel.deviceFolders.collectAsStateWithLifecycle()
     val isLoadingFolders by viewModel.isLoadingFolders.collectAsStateWithLifecycle()
@@ -136,31 +134,14 @@ fun SettingsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // yt-dlp Engine Card
+            // Streaming & Download Engine Card
             item {
-                SettingsCard(title = "yt-dlp İndirme Motoru") {
+                SettingsCard(title = "Akış ve İndirme Motoru") {
                     Text(
-                        text = "Sürüm: ${prefs.ytDlpVersion.ifBlank { "Hazır" }}",
+                        text = "NewPipe Extractor + Media3 OkHttp • Doğrudan M4A / Opus (Hafif Motor)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Button(
-                        onClick = { viewModel.updateYtDlp(onShowMessage) },
-                        enabled = !isUpdating,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (isUpdating) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Güncelleniyor...")
-                        } else {
-                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("yt-dlp Motorunu Güncelle")
-                        }
-                    }
                 }
             }
 
@@ -242,24 +223,6 @@ fun SettingsScreen(
                                 onClick = { viewModel.setDefaultFormat(fmt) },
                                 label = { Text(fmt.displayName) }
                             )
-                        }
-                    }
-
-                    if (prefs.defaultFormat == AudioFormat.MP3) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "MP3 Bitrate",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(128, 192, 320).forEach { kbps ->
-                                FilterChip(
-                                    selected = prefs.defaultBitrate == kbps,
-                                    onClick = { viewModel.setDefaultBitrate(kbps) },
-                                    label = { Text("$kbps kbps") }
-                                )
-                            }
                         }
                     }
                 }

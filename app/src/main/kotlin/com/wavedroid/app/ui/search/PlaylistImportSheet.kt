@@ -158,19 +158,6 @@ fun PlaylistImportSheet(
                             }
                         }
 
-                        if (selectedFormat == AudioFormat.MP3) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(128, 192, 320).forEach { kbps ->
-                                    FilterChip(
-                                        selected = selectedBitrate == kbps,
-                                        onClick = { selectedBitrate = kbps },
-                                        label = { Text("$kbps kbps") }
-                                    )
-                                }
-                            }
-                        }
-
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = {

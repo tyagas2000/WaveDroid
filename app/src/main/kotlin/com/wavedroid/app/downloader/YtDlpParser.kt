@@ -133,7 +133,6 @@ object YtDlpParser {
             .mapNotNull { line -> runCatching { json.parseToJsonElement(line).jsonObject }.getOrNull() }
             .firstOrNull { it.containsKey("id") || it.containsKey("formats") }
             ?: return null to defaultFallbackOptions(durationSec = 180L)
-            ?: return null to defaultFallbackOptions(durationSec = 180L)
 
         val video = parseSearchEntry(obj)
         val durationSec = obj.doubleOrNull("duration")?.roundToLong()?.coerceAtLeast(1L)
@@ -183,7 +182,7 @@ object YtDlpParser {
                 format = AudioFormat.M4A,
                 bitrateKbps = m4aBitrate,
                 label = "M4A (AAC)",
-                subtitle = "Hızlı indirme • ~$m4aBitrate kbps",
+                subtitle = "En uyumlu format • ~$m4aBitrate kbps",
                 estimatedBytes = m4aBytes,
                 formatSelector = "bestaudio[ext=m4a]/bestaudio",
                 requiresTranscode = false
@@ -191,38 +190,11 @@ object YtDlpParser {
             AudioFormatOption(
                 format = AudioFormat.OPUS,
                 bitrateKbps = opusBitrate,
-                label = "Opus",
+                label = "Opus (WebM)",
                 subtitle = "Küçük boyut, yüksek kalite • ~$opusBitrate kbps",
                 estimatedBytes = opusBytes,
                 formatSelector = "bestaudio[acodec*=opus]/bestaudio",
-                requiresTranscode = true
-            ),
-            AudioFormatOption(
-                format = AudioFormat.MP3,
-                bitrateKbps = 320,
-                label = "MP3 • 320 kbps",
-                subtitle = "En yüksek MP3 kalitesi (FFmpeg)",
-                estimatedBytes = estimateBytesByBitrate(durationSec, 320) + 150_000L,
-                formatSelector = "bestaudio/best",
-                requiresTranscode = true
-            ),
-            AudioFormatOption(
-                format = AudioFormat.MP3,
-                bitrateKbps = 192,
-                label = "MP3 • 192 kbps",
-                subtitle = "Dengeli kalite ve boyut (FFmpeg)",
-                estimatedBytes = estimateBytesByBitrate(durationSec, 192) + 150_000L,
-                formatSelector = "bestaudio/best",
-                requiresTranscode = true
-            ),
-            AudioFormatOption(
-                format = AudioFormat.MP3,
-                bitrateKbps = 128,
-                label = "MP3 • 128 kbps",
-                subtitle = "Tasarruflu MP3 boyutu (FFmpeg)",
-                estimatedBytes = estimateBytesByBitrate(durationSec, 128) + 150_000L,
-                formatSelector = "bestaudio/best",
-                requiresTranscode = true
+                requiresTranscode = false
             )
         )
     }

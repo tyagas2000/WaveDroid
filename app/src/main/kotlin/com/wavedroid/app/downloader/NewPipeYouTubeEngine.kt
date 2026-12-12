@@ -77,6 +77,35 @@ class NewPipeYouTubeEngine internal constructor(
         }
     }
 
+    suspend fun resolveDownloadStream(
+        videoUrl: String,
+        preferredFormat: AudioFormat
+    ): Result<ResolvedDownloadStream> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureInitialized()
+            val trimmed = videoUrl.trim()
+            val info = StreamInfo.getInfo(ServiceList.YouTube, trimmed)
+            val audioCandidates = info.audioStreams.orEmpty().toCandidates()
+            val picked = pickDownloadStream(audioCandidates, preferredFormat)
+            if (picked != null) {
+                return@runCatching picked
+            }
+
+            val fallbackVideo = info.videoStreams.orEmpty()
+                .filter { it.isUrl && it.content.startsWith("http", ignoreCase = true) }
+                .maxByOrNull { it.bitrate }
+                ?: throw IllegalStateException("İndirilebilir ses akışı bulunamadı.")
+
+            ResolvedDownloadStream(
+                url = fallbackVideo.content,
+                extension = fallbackVideo.format?.suffix?.lowercase()?.ifBlank { null } ?: "mp4",
+                mimeType = fallbackVideo.format?.mimeType ?: "video/mp4",
+                bitrateKbps = (fallbackVideo.bitrate / 1000).coerceAtLeast(128),
+                contentLengthBytes = -1L
+            )
+        }
+    }
+
     suspend fun search(query: String, limit: Int = 20): Result<List<RemoteSearchResult>> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -156,11 +185,25 @@ class NewPipeYouTubeEngine internal constructor(
                 stream.averageBitrate > 0 -> stream.averageBitrate * 1000
                 else -> 0
             }
+            val extension = when {
+                isM4a -> "m4a"
+                format == MediaFormat.OPUS -> "opus"
+                else -> "webm"
+            }
+            val mimeType = when (extension) {
+                "m4a" -> "audio/mp4"
+                "opus" -> "audio/ogg"
+                else -> "audio/webm"
+            }
+            val contentLength = stream.itagItem?.contentLength?.takeIf { it > 0L } ?: -1L
             AudioStreamCandidate(
                 url = contentUrl,
                 isM4a = isM4a,
                 isOpus = isOpus,
-                bitrateBps = bitrateBps
+                bitrateBps = bitrateBps,
+                contentLengthBytes = contentLength,
+                extension = extension,
+                mimeType = mimeType
             )
         }
 
@@ -204,10 +247,53 @@ class NewPipeYouTubeEngine internal constructor(
         val url: String,
         val isM4a: Boolean,
         val bitrateBps: Int,
-        val isOpus: Boolean = !isM4a
+        val isOpus: Boolean = !isM4a,
+        val contentLengthBytes: Long = -1L,
+        val extension: String = if (isM4a) "m4a" else "webm",
+        val mimeType: String = if (isM4a) "audio/mp4" else "audio/webm"
+    )
+
+    data class ResolvedDownloadStream(
+        val url: String,
+        val extension: String,
+        val mimeType: String,
+        val bitrateKbps: Int,
+        val contentLengthBytes: Long
     )
 
     companion object {
+        fun pickDownloadStream(
+            audioCandidates: List<AudioStreamCandidate>,
+            preferredFormat: AudioFormat
+        ): ResolvedDownloadStream? {
+            val valid = audioCandidates.filter { it.url.startsWith("http", ignoreCase = true) }
+            if (valid.isEmpty()) return null
+
+            val chosen = when (preferredFormat) {
+                AudioFormat.OPUS -> valid.filter { it.isOpus }.maxByOrNull { it.bitrateBps }
+                AudioFormat.M4A -> valid.filter { it.isM4a }.maxByOrNull { it.bitrateBps }
+            } ?: valid.maxWithOrNull(
+                compareBy<AudioStreamCandidate>(
+                    { if (it.isM4a) 1 else 0 },
+                    { it.bitrateBps }
+                )
+            ) ?: return null
+
+            val kbps = (chosen.bitrateBps / 1000.0)
+                .roundToLong()
+                .toInt()
+                .takeIf { it > 0 }
+                ?: if (chosen.isM4a) 128 else 160
+
+            return ResolvedDownloadStream(
+                url = chosen.url,
+                extension = chosen.extension,
+                mimeType = chosen.mimeType,
+                bitrateKbps = kbps,
+                contentLengthBytes = chosen.contentLengthBytes
+            )
+        }
+
         fun pickBestAudioStreamUrl(
             audioCandidates: List<AudioStreamCandidate>,
             hlsUrl: String?,
@@ -260,51 +346,27 @@ class NewPipeYouTubeEngine internal constructor(
 
             fun estimateBytes(kbps: Int): Long = (safeDuration * kbps * 1000L) / 8L
 
+            val m4aBytes = bestM4a?.contentLengthBytes?.takeIf { it > 0L } ?: estimateBytes(m4aKbps)
+            val opusBytes = bestOpus?.contentLengthBytes?.takeIf { it > 0L } ?: estimateBytes(opusKbps)
+
             return listOf(
                 AudioFormatOption(
                     format = AudioFormat.M4A,
                     bitrateKbps = m4aKbps,
                     label = "M4A (AAC)",
-                    subtitle = "Hızlı indirme • ~$m4aKbps kbps",
-                    estimatedBytes = estimateBytes(m4aKbps),
+                    subtitle = "En uyumlu format • ~$m4aKbps kbps",
+                    estimatedBytes = m4aBytes,
                     formatSelector = "bestaudio[ext=m4a]/bestaudio",
                     requiresTranscode = false
                 ),
                 AudioFormatOption(
                     format = AudioFormat.OPUS,
                     bitrateKbps = opusKbps,
-                    label = "Opus",
+                    label = "Opus (WebM)",
                     subtitle = "Küçük boyut, yüksek kalite • ~$opusKbps kbps",
-                    estimatedBytes = estimateBytes(opusKbps),
+                    estimatedBytes = opusBytes,
                     formatSelector = "bestaudio[acodec*=opus]/bestaudio",
-                    requiresTranscode = true
-                ),
-                AudioFormatOption(
-                    format = AudioFormat.MP3,
-                    bitrateKbps = 320,
-                    label = "MP3 • 320 kbps",
-                    subtitle = "En yüksek MP3 kalitesi (FFmpeg)",
-                    estimatedBytes = estimateBytes(320) + 150_000L,
-                    formatSelector = "bestaudio/best",
-                    requiresTranscode = true
-                ),
-                AudioFormatOption(
-                    format = AudioFormat.MP3,
-                    bitrateKbps = 192,
-                    label = "MP3 • 192 kbps",
-                    subtitle = "Dengeli kalite ve boyut (FFmpeg)",
-                    estimatedBytes = estimateBytes(192) + 150_000L,
-                    formatSelector = "bestaudio/best",
-                    requiresTranscode = true
-                ),
-                AudioFormatOption(
-                    format = AudioFormat.MP3,
-                    bitrateKbps = 128,
-                    label = "MP3 • 128 kbps",
-                    subtitle = "Tasarruflu MP3 boyutu (FFmpeg)",
-                    estimatedBytes = estimateBytes(128) + 150_000L,
-                    formatSelector = "bestaudio/best",
-                    requiresTranscode = true
+                    requiresTranscode = false
                 )
             )
         }

@@ -22,7 +22,6 @@ import com.wavedroid.app.domain.recommendation.RecommendationEngine
 import com.wavedroid.app.downloader.FastStreamResolver
 import com.wavedroid.app.downloader.NewPipeYouTubeEngine
 import com.wavedroid.app.downloader.YouTubeCookieStore
-import com.wavedroid.app.downloader.YtDlpEngine
 import com.wavedroid.app.downloader.YtDlpErrorMapper
 import com.wavedroid.app.widget.WaveDroidWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -47,7 +46,6 @@ class PlayerManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val libraryRepository: LibraryRepository,
     private val newPipeEngine: NewPipeYouTubeEngine,
-    private val ytDlpEngine: YtDlpEngine,
     private val fastStreamResolver: FastStreamResolver,
     private val cookieStore: YouTubeCookieStore,
     private val preferencesRepository: UserPreferencesRepository
@@ -283,8 +281,6 @@ class PlayerManager @Inject constructor(
                     "${seedTrack.title} similar songs official audio"
                 }
                 val items = newPipeEngine.search(query, limit = 12).getOrNull()
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: ytDlpEngine.search(query, limit = 12).getOrNull()
                 if (radioGeneration != onlineLoadGeneration) return@launch
                 val existingIds = queueTracks.mapNotNull { it.sourceId ?: it.id.removePrefix("online_") }.toSet()
                 val followUp = items.orEmpty()
@@ -610,8 +606,6 @@ class PlayerManager @Inject constructor(
             }
             val existingIds = queueTracks.mapNotNull { it.sourceId ?: it.id }.toSet()
             val items = newPipeEngine.search(artistQuery, limit = 10).getOrNull()
-                ?.takeIf { it.isNotEmpty() }
-                ?: ytDlpEngine.search(artistQuery, limit = 10).getOrNull()
             val extra = items
                 ?.filter { it.id !in existingIds }
                 ?.take(6)
